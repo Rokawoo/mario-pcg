@@ -1,128 +1,212 @@
-<p align="center">
-<a href="#features">Features</a> &mdash; <a href="#use">How To Use</a> &mdash; <a href="#papers">Related Papers</a> &mdash; <a href="#missing">Missing Features</a> &mdash; <a href="#copyrights">Copyrights</a>
-</p>
-<p align="center">
-<img width="300" height="300" alt="Robin Baumgarten A* agent" src="https://raw.githubusercontent.com/amidos2006/Mario-AI-Framework/master/img/frameworkAD.gif">
-</p>
-<p align="center">
-  <b>Current Framework Version: 0.8.0</b>
-</p>
+# Mario levels from chunks (CS 387 project 4)
 
-The Mario AI framework is a framework for using AI methods with a version of Super Mario Bros.
+We hand drew small 8x16 pieces of level ("chunks") and wrote a generator that stitches them into full 150 tile Super Mario levels. It only places a chunk if Mario can actually get onto it from the last one, it makes the level harder from left to right with a breather every few chunks, and then our behavior tree agent from project 3 plays the level. If the agent can't finish it, we build a new one.
 
-This is an updated version for the Mario AI Framework. As the first version was released in 2009, this is the tenth anniversary edition, integrating features from all previous versions and adding several new features. This new code includes a better interface for playing the game with planning algorithms (the planning track of the competition), generating levels (the level generation track), and possibly will support the learning track in the future . The framework comes with multiple different planning agents, level generators and thousands of levels including generated levels from diffeent generators as well as the original Mario levels. Also, the framework is compatible with [Video Game Level Corpus (VGLC)](https://github.com/TheVGLC/TheVGLC) processed notations.
+![a level from our generator](docs/img/levels/lvl-2.png)
 
-If you want to access the old framework, feel free to check out the old websites for the previous competitions ([2015](https://sites.google.com/site/platformersai/platformer-ai-competition) - [2012](https://sites.google.com/site/noormario/home?pli=1) - [2011](https://sites.google.com/a/marioai.com/www/home) - [2009](http://julian.togelius.com/mariocompetition2009/)).
+**PCG method:** constructive, tile based generation with constraints (the "simple tiling algorithm" and Spelunky rooms from the PCG I slides) plus a simple pacing rule, followed by **generate and test** with an agent playthrough (PCG II, simulation based evaluation). So constructive generation + a playability test.
 
-<h3 id="features">Features</h3>
+## How it works
 
-------
-- Better Interface for the framework
-- Faster framework
-- Using the original mario art
-- Eleven different playing agents
-- Agents now have a forward model, no more hacks for that
-- Observation grids can be centered around mario or can reflect the current screen.
-- Helper classes to check the observation grid instead of comparing integers
-- Five different level generators
-- Level generator have a forward model to test the levels
-- Thousands of generated levels from winners of the level generation track
-- Fifteen levels from the original mario bros
-- Support event history for major game events
-- A human readable level files
-
-<h3 id="use">How To Use</h3>
-
-------
-#### Planning Track
-Download the repo and run the [`PlayLevel.java`](https://github.com/amidos2006/Mario-AI-Framework/blob/master/src/PlayLevel.java) file. It will run [`robinBaumgarten`](https://github.com/amidos2006/Mario-AI-Framework/tree/master/src/agents/robinBaumgarten) A* agent on the [first Mario level](https://github.com/amidos2006/Mario-AI-Framework/blob/master/levels/original/lvl-1.txt) from the original Super Mario Bros. The game will run for 20 seconds (in-game time) and with Mario starting as small Mario and visuals appearing. To change the agent just change the package name of the agent in the following code
+```mermaid
+flowchart TD
+    A["load the chunk files<br/>start / rest / easy / medium / hard / end"] --> B["read every chunk's edges<br/>floor row + pit columns on each side"]
+    B --> C["place a random start chunk"]
+    C --> D["next slot: every 3rd one is rest,<br/>the others go easy to hard as we move right"]
+    D --> E["chunks from that folder that pass the fit rule<br/>and weren't used in the last 2 slots"]
+    E -- "none" --> F["plain flat ground"]
+    E -- "some" --> G["pick one at random, place it"]
+    F --> G
+    G -- "room for more" --> D
+    G -- "level is full" --> H["flat fill + a random end chunk with the flag"]
+    H --> I{"behavior tree agent plays it<br/>small mario, 40 secs"}
+    I -- "reached the flag" --> J["done, save the level"]
+    I -- "didn't" --> K["build a whole new level<br/>(up to 10 tries)"]
+    K --> C
 ```
-printResults(game.runGame(new agents.robinBaumgarten.Agent(), getLevel("levels/original/lvl-1.txt"), 20, 0, true));
+
+All of this is in [`src/levelGenerators/chunk/LevelGenerator.java`](src/levelGenerators/chunk/LevelGenerator.java) and [`Chunk.java`](src/levelGenerators/chunk/Chunk.java).
+
+### 1. The chunks
+
+Every chunk is a txt file, 8 tiles wide and 16 tall, using the normal level symbols (`levels/README.md` has the list). The folder a chunk is in is its difficulty.
+
+| folder | what's in it | chunks |
+|---|---|---|
+| `chunks/start` | mario + something to stand on | 3 |
+| `chunks/middle/rest` | no enemies: coins, ? blocks, power ups | 8 |
+| `chunks/middle/easy` | 1-2 enemies or a small gap / pipe | 8 |
+| `chunks/middle/medium` | enemy groups, gap of 4, stairs, mushroom platforms | 18 |
+| `chunks/middle/hard` | spikies, piranha plant, bullet bill, winged enemies, high platforms | 10 |
+| `chunks/end` | the flag | 3 |
+
+![every chunk](docs/img/chunks.png)
+
+Shaded columns are pits at a chunk's edge, the green arrow is where Mario comes in and the red one where he leaves.
+
+Rules we drew the chunks by (the generator prints a warning if a chunk breaks one):
+- a pit at the left or right edge is at most 2 wide, so two chunks side by side can't make a giant pit
+- no enemies in the first or last 2 columns, so you never land on one right at a seam
+- every chunk has to be beatable on its own: `Evaluate chunks` plays each one alone with both agents (all 44 pass)
+
+### 2. Reading the edges
+
+When a chunk loads, `Chunk.java` scans every column from the bottom up for the first tile Mario can stand on (ground, blocks, pipes, mushroom platforms...). A column with nothing is a pit. From that it keeps 4 numbers: the floor row at the left edge plus how many pit columns come before it, and the same for the right edge. So nobody labels chunks by hand, we just draw them.
+
+![how the edges are read](docs/img/edges.png)
+
+### 3. The fit rule
+
+Chunk B can only go after chunk A if Mario can get from A's right edge onto B's left edge:
+- **climb** = how many tiles higher B's floor is than A's (going down is always fine)
+- **pit** = A's pit columns on the right + B's pit columns on the left
+
+| climb | biggest pit allowed |
+|---|---|
+| going down or flat | 4 |
+| 1 | 4 |
+| 2 | 3 |
+| 3 | 2 |
+| 4 or more | never |
+
+We got these numbers by measuring Mario in the engine: a jump goes about 4.2 tiles up, and about 5.4 tiles forward when walking (10.9 at a full run). The A* agent can clear a lot more than this with a perfect run up but a person can't, so we stayed under the walking jump.
+
+![the fit rule](docs/img/fit_rule.png)
+
+This is what broke our first version. It picked chunks completely at random, so a ground chunk could be followed by `mushroom_high`, whose only floor is 6 tiles up. Mario can't jump that high and falls through the empty space under the platform. On 200 test levels the A* agent beat only 163, and all 37 losses were falls at seams like that (24 of them right after that one chunk, back then called `mushroom_koopa_mid`). We measured that with a quick test harness before we wrote `Evaluate.java`.
+
+### 4. Pacing: easy to hard, with rests
+
+A 150 tile level has room for 16 middle chunks. Every 3rd one comes from `rest`. For the others, difficulty goes from 0 (easy) to 2 (hard) across the level, and in between we roll for it, so 0.7 means 70% medium, 30% easy:
+
+```java
+double d = 2.0 * i / (n - 1);
+int tier = (int) d;
+if (random.nextDouble() < d - tier) {
+    tier++;
+}
 ```
-to any of the package names that are found in [`src/agents/`](https://github.com/amidos2006/Mario-AI-Framework/tree/master/src/agents) folder, feel free to use any in your work. If you want to play a level yourself uncomment the following code in [`PlayLevel.java`](https://github.com/amidos2006/Mario-AI-Framework/blob/master/src/PlayLevel.java) file
+
+![chance of each folder per slot](docs/img/ramp.png)
+
+### 5. Playtesting with our project 3 agent
+
+Once a level is built, the behavior tree agent we wrote for project 3 plays it as small Mario. We gave it a new tree, [`tester_bt.xml`](src/agents/behaviorTree/tester_bt.xml), that only survives, grabs power ups and runs for the flag (the project 3 tree farmed enemies and waited by the flag, not great for testing). If it doesn't reach the flag the generator throws the level away and builds a new one, up to 10 times.
+
+Why not just use the A* agent that comes with the framework? A* searches for 40 ms of real time every frame, so it plays worse when the computer is busy. When we ran it with other programs going, its result changed on 5 out of 24 levels. Our agent's planner does the same amount of work every frame, so it plays exactly the same every time. That matters because a seed has to always give the same level: if the tester's answer changed, so would the retry loop. We still use A* as a second opinion in the experiments.
+
+### Putting it together
+
+One level (seed 7, with the playtest off) with every chunk colored by its folder:
+
+![one level split into its chunks](docs/img/assembly.png)
+
+## Setup
+
+- Java JDK 17 or newer (we used Temurin 25). Nothing else to install.
+- Run everything from the repo root, the code looks for `chunks/` and `img/` there.
+- Windows: `.\run.ps1 <Program> [args]` compiles everything into `bin/` and runs it.
+- Mac / Linux: `./run.sh <Program> [args]`, same thing.
+- By hand (mac / linux shell):
+  ```
+  find src -name "*.java" > sources.txt
+  javac -d bin @sources.txt
+  cp src/agents/behaviorTree/*.xml bin/agents/behaviorTree/
+  java -cp bin GenerateLevel 42
+  ```
+
+## Running it
+
+| command | what it does |
+|---|---|
+| `.\run.ps1 GenerateLevel 42` | builds the level for seed 42 (about 5-10 secs with the playtest), saves it to `levels/test/seed-42.txt`, then you watch our agent play it |
+| `.\run.ps1 GenerateLevel` | same with a random seed |
+| `.\run.ps1 GenerateLevels` | the 25 levels we hand in, seeds 1-25, into `levels/chunk/` + `log.txt` (about 30 secs, they run in parallel) |
+| `.\run.ps1 PlayLevel levels/chunk/lvl-3.txt` | play a level yourself: arrows move, S jumps, A runs |
+| `.\run.ps1 Evaluate chunks` | plays every chunk alone with both agents and checks the chunk rules |
+| `.\run.ps1 Evaluate compare 100` | the experiment below |
+| `.\run.ps1 DrawLevels` | redraws every picture in `docs/img` |
+
+From code, `new LevelGenerator(seed)` is a normal `MarioLevelGenerator`. Setting `useFitRule` or `usePlaytest` to false turns those parts off.
+
+## Our levels
+
+[`levels/chunk/`](levels/chunk) has `lvl-1.txt` to `lvl-25.txt` (seed = level number) and `log.txt` with the tries and chunks of each one. Running `GenerateLevels` again makes the exact same files. Pictures of all 25 are in [`docs/img/levels/`](docs/img/levels).
+
+![level 7](docs/img/levels/lvl-7.png)
+
+![level 13](docs/img/levels/lvl-13.png)
+
+## Experiments
+
+`Evaluate compare 100` builds 100 levels (seeds 1000-1099) three ways and plays every one with both agents, as small Mario with 40 secs:
+
+1. **random stitching**: fit rule off, no playtest (still our new chunks and pacing)
+2. **fit rule**: no playtest
+3. **fit rule + playtest**: the real generator
+
+Close other programs while it runs, the A* part plays one level at a time on purpose (see above). It took about 11 min on our machine.
+
+| version | our agent wins | A* wins | unfair seams per level | avg tries | avg time per level |
+|---|---|---|---|---|---|
+| random stitching | 100/100 | 99/100 | 1.53 | 1.00 | 0.0 s |
+| fit rule | 100/100 | 99/100 | 0.00 | 1.00 | 0.0 s |
+| fit rule + playtest | 100/100 | 99/100 | 0.00 | 1.00 | 25.5 s* |
+
+\* 100 levels built at the same time. One level alone takes about 6 secs.
+
+"Unfair seams" are seams the fit rule would reject: a climb of 4+ tiles or too big a pit.
+
+What we take from it:
+- **The chunk rules fixed most of the old problems on their own.** With pits kept off the edges and every chunk tested alone, even random stitching was beatable by both agents. Our first version only got 163/200.
+- **Win rate doesn't show what the fit rule fixes.** Without it, a level has 1.5 seams on average where Mario has to climb 4-6 tiles. The agents still win because they skip the whole chunk with an 8+ tile running jump under the platform, which a person basically can't do. With the fit rule there are none.
+- **The playtest never had to retry here** (and none of our 25 hand in levels did either), but it's the reason we can say every level we hand in is beatable, not just probably beatable.
+- **The one A\* loss is an A\* mistake:** on seed 1056 it tries a long running jump past the brick step in `brick_step`, comes down just left of the mushroom platform, misses it and falls. Our agent beats that level.
+
+Variety and difficulty, from the same 100 levels with the real generator:
+- 100/100 levels are different
+- 43 of our 44 middle chunks got used at least once
+- the "nothing fits, use flat ground" fallback was never needed
+
+| part of the level | enemies | pit columns |
+|---|---|---|
+| first third | 2.7 | 3.7 |
+| middle third | 4.1 | 3.3 |
+| last third | 4.3 | 1.6 |
+
+Enemies go up across the level like we wanted. Pits go down at the end because most of our hard chunks are about enemies, not jumps.
+
+## What we learned
+
+- **Almost every bug was at a seam between chunks, not inside one.** Testing each chunk alone and making rules for the edges fixed most of them.
+- **Reading edges straight from the tiles beat labeling chunks.** Our first file names said low / mid / high, and a few were wrong.
+- **Agents are better at jumping than people.** "The agent beat it" doesn't mean it's fair, so the fit rule uses our walking jump, not what A* can do.
+- **Use a deterministic agent for generate and test.** With A*, the same seed could give a different level on a busier computer.
+- **Playtests catch what rules miss.** A* kept falling through a mushroom platform after a short hop in `mushroom_climb`, so we gave that chunk an extra step.
+
+Limits: every level is 150 wide, the difficulty of a chunk is just which folder we put it in, and the playtest only uses small Mario. With more time we would hill climb over the chunk choices to match a target difficulty curve (search based PCG from the slides) and add more chunks.
+
+## Project structure
+
 ```
-//printResults(game.playGame(getLevel("levels/original/lvl-1.txt"), 200, 0));
+chunks/                       our chunks: start, middle/{rest,easy,medium,hard}, end
+levels/chunk/                 the 25 levels we hand in + log.txt
+docs/img/                     pictures, made by DrawLevels
+docs/framework-README.md      the original Mario AI Framework readme
+src/levelGenerators/chunk/    Chunk.java + LevelGenerator.java, the generator
+src/agents/behaviorTree/      our project 3 agent + tester_bt.xml
+src/GenerateLevel.java        one level, then watch it get played
+src/GenerateLevels.java       the levels we hand in
+src/Evaluate.java             experiments
+src/DrawLevels.java           pictures
+src/PlayLevel.java            play a level yourself
+run.ps1, run.sh               build + run
 ```
-and comment the agent running line from before. This code will run the framework to play the [first mario level](https://github.com/amidos2006/Mario-AI-Framework/blob/master/levels/original/lvl-1.txt) of the original Super Mario Bros with 200 tick on the game clock and with Mario starting as small mario. Feel free to change the `0` to `1` to start as Large Mario or `2` to start as Fire Mario.
 
-#### Level Generation Track
-Download the repo and run the [`GenerateLevel.java`](https://github.com/amidos2006/Mario-AI-Framework/blob/master/src/GenerateLevel.java) from the [`src/`](https://github.com/amidos2006/Mario-AI-Framework/tree/master/src) folder to test the framework. It will run the `notch` generator to generate a level then it will run [`robinBaumgarten`](https://github.com/amidos2006/Mario-AI-Framework/tree/master/src/agents/robinBaumgarten) A* agent to play that generated level. Feel free to try another generators by changing the package name of generator in the following line
-```
-MarioLevelGenerator generator = new levelGenerators.notch.LevelGenerator();
-```
-to any of the other package names of the other generator that can be found in in [`src/levelGenerators/`](https://github.com/amidos2006/Mario-AI-Framework/tree/master/src/levelGenerators) folder, feel free to use any in your work. The generators runs for maximum time of 5 hours to generate a level of 150x16 tiles using the following line:
-```
-String level = generator.getGeneratedLevel(new MarioLevelModel(150, 16), new MarioTimer(5*60*60*1000));
-```
-If you want to play the level by yourself or change the AI playing agent check the Planning Track subsection.
+## Third party code
 
-<h3 id="papers">Related Papers</h3>
-
-------
-The following paper describes the original Mario AI Benchmark:
-- [[2012] The Mario AI Benchmark and Competitions](http://julian.togelius.com/Karakovskiy2012The.pdf) by Sergey Karakovskiy and Julian Togelius. Published in the IEEE Transactions on Computational Intelligence and AI in Games (TCIAG), volume 4 issue 1, 55-67.
-
-The following list show all the papers that talk mainly about playing the game in the Mario AI framework:
-- [[2009] Super Mario Evolution](http://julian.togelius.com/Togelius2009Super.pdf) by Julian Togelius, Sergey Karakovskiy, Jan Koutnik and Jurgen Schmidhuber. Published in the proceedings of the IEEE Symposium on Computational Intelligence and Games.
-- [[2010] The 2009 Mario AI Competition](http://julian.togelius.com/Togelius2010The.pdf) by Julian Togelius, Sergey Karakovskiy and Robin Baumgarten. Published in the proceedings of the IEEE Congress on Evolutionary Computation (CEC).
-- [[2013] The Mario AI Championship 2009–2012](http://julian.togelius.com/Togelius2013The.pdf) by Julian Togelius, Noor Shaker, Sergey Karakovskiy and Georgios N. Yannakakis. Published in AI Magazine, 34(3), 89-92.
-- [[2013] Imitating human playing styles in Super Mario Bros](http://julian.togelius.com/Ortega2013Imitating.pdf) by Juan Ortega, Noor Shaker, Julian Togelius and Georgios N. Yannakakis. Published in the Entertainment Computing, Elsevier, vol. 4, pp. 93-104.
-- [[2014] Monte Mario: Platforming with MCTS](http://julian.togelius.com/Jacobsen2014Monte.pdf) by Emil Juul Jacobsen, Rasmus Greve and Julian Togelius. Published in the proceedings of the ACM Conference on Genetic and Evolutionary Computation.
-
-The following is a list of papers about level generation in Mario AI Framework:
-- [[2010] The 2010 Mario AI Championship: Level Generation Track](https://ieeexplore.ieee.org/stamp/stamp.jsp?arnumber=6003769) by Noor Shaker, Julian Togelius, Georgios N. Yannakakis, Ben Weber, Tomoyuki Shimizu, Tomonori Hashiyama, Nathan Sorenson, Philippe Pasquier, Peter Mawhorter, Glen Takahashi, Gillian Smith, and Robin Baumgarten. Published in the IEEE Transactions on Computational Intelligence and Games.
-- [[2010] Towards Automatic Personalized Content Generation for Platform Games](https://www.aaai.org/ocs/index.php/AIIDE/AIIDE10/paper/viewFile/2135/2546) by Noor Shaker, Georgios Yannakakis and Julian Togelius. Published in the procedings of AIIDE Conference on AI and Interactive Digital Entertainment.
-- [[2012] Evolving Personalized Content for Super Mario Bros Using Grammatical Evolution](http://julian.togelius.com/Shaker2012EvolvingPersonalized.pdf) by Noor Shaker, Georgios N. Yannakakis, Julian Togelius, Miguel Nicolau, and Michael O'Neill. Published in the AAAI Conference on Artificial Intelligence and Interactive Digital Entertainment (AIIDE).
-- [[2012] Patterns and Procedural Content Generation](http://julian.togelius.com/Dahlskog2012Patterns.pdf) by Steve Dahlskog and Julian Togelius. Published in the Proceedings of the FDG Workshop on Design Patterns in Games (DPG).
-- [[2013] Patterns as Objectives for Level Generation](http://julian.togelius.com/Dahlskog2013Patterns.pdf) by Steve Dahlskog and Julian Togelius. Published in the Proceedings of the Workshop on Design Patterns in Games at FDG.
-- [[2014] Procedural Content Generation Using Patterns as Objectives](http://julian.togelius.com/Dahlskog2014Procedural.pdf) by Steve Dahlskog and Julian Togelius. Published in the Proceedings of EvoGames, part of EvoStar.
-- [[2014] A Comparative Evaluation of Procedural Level Generators in the Mario AI Framework](http://julian.togelius.com/Horn2014Comparative.pdf) by Britton Horn, Steve Dahlskog, Noor Shaker, Gillian Smith and Julian Togelius. Published in the Proceedings of Foundations of Digital Games.
-- [[2014] Experiments in Map Generation using Markov Chains](http://www.fdg2014.org/papers/fdg2014_paper_29.pdf) by Sam Snodgrass and Santiago Ontañón. Published in the procceding of Foundation of Digital Games.
-- [[2014] A Hierarchical Approach to Generating Maps Using Markov Chains](https://www.aaai.org/ocs/index.php/AIIDE/AIIDE14/paper/viewPaper/8984) by Sam Snodgrass and Santiago Ontanon. Published in the Proceedings of the Tenth Annual AAAI Conference on Artificial Intelligence and Interactive Digital Entertainment.
-- [[2015] A Hierarchical MdMC Approach to 2D Video Game Map Generation](https://www.aaai.org/ocs/index.php/AIIDE/AIIDE15/paper/download/11518/11380) by Sam Snodgrass and Santiago Ontañón. Published in the Eleventh Artificial Intelligence and Interactive Digital Entertainment Conference.
-- [[2018] Generating Levels That Teach Mechanics](https://arxiv.org/pdf/1807.06734.pdf) by Michael Cerny Green, Ahmed Khalifa, Gabriella A. B. Barros, Andy Nealen and Julian Togelius. Published in the proceeding of Foundation of Digital Games.
-- [[2018] Evolving Mario Levels in the Latent Space of a Deep Convolutional Generative Adversarial Network](https://arxiv.org/pdf/1805.00728.pdf) by Vanessa Volz, Jacob Schrum, Jialin Liu, Simon M. Lucas, Adam Smith and Sebastian Risi. Published in the proceeding of the ACM Conference on Genetic and Evolutionary Computation.
-- [[2019] Intentional Computational Level Design](https://arxiv.org/pdf/1904.08972.pdf) by Ahmed Khalifa, Michael Cerny Green, Gabriella A. B. Barros and Julian Togelius. Published in the proceeding of the ACM Conference on Genetic and Evolutionary Computation.
-
-The following list includes papers that do not fit in the previous categories but still use the Mario AI Framework:
-- [[2009] Modeling Player Experience in Super Mario Bros](http://julian.togelius.com/Pedersen2009Modeling.pdf) by Chris Pedersen, Julian Togelius and Georgios N. Yannakakis. Published in the Proceedings of the IEEE Symposium on Computational Intelligence and Games.
-- [[2013] Decision Making Styles as Deviation from Rational Action A Super Mario Case Study](http://julian.togelius.com/Holmgard2013Decision.pdf) by Christoffer Holmgård, Julian Togelius and Georgios N. Yannakakis. Published in the Proceedings of the Artificial Intelligence in Digital Interactive Entertainment (AIIDE) conference.
-- [[2013] The Turing Test Track of the 2012 Mario AI Championship: Entries and Evaluation](http://julian.togelius.com/Shaker2013The.pdf) by Noor Shaker, Julian Togelius, Georgios N. Yannakakis, Likith P. K. Satish, Vinay S. Ethiraj, Stefan J. Johansson, Robert Reynolds, Leonard Kinnaird-Heether, Tom Schumann and Marcus Gallagher. Published in the Proceedings of the IEEE Conference on Computational Intelligence and Games.
-
-We are aware that this list is not complete. If you want your paper added, please [contact us](mailto:ahmed@akhalifa.com) and we will add it to the list.
-
-<h3 id="missing">Missing Features</h3>
-
-------
-- ~~The MarioAI framework core engine~~
-- ~~Implementing a forward model and multiple different observations (based around mario/based around the screen center)~~
-- ~~Implementing the original SMB graphics instead of Mario world graphics~~
-- ~~Adding multiple agents from the previous competition~~
-- ~~Isolating particle effects from game sprites~~
-- ~~Only using the first SMB action set (no more shell carrying/wall jumping)~~
-- ~~Documenting the interface~~
-- ~~Adding Generated Levels~~
-- ~~Adding the level generator interface~~
-- ~~Adding the level generators to the framework~~
-- ~~Better way to check the observation grid Using TileType and SpriteType~~
-- ~~Adding event history for the game and agent to MarioResults~~
-- ~~Modifying the original Mario levels to include more details~~
-- ~~Adding Punishing Model to the Engine where the player dies when certain basic event fires~~
-- Allow the punishing model to tackle more complex events that need to be infered
-- Allow Agent debugging by drawing the searched trajectories like the Robin A* video
-- Adapt more agents to the new Mario-Framework
-- Adapt more level generator to the new Mario-Framework
-- Add more stats to MarioResult class similar to Gameplay Metrics
-- Mix the TileType and TileFeature class
-- Adding a simple MCTS agent and simple A* agent
-- Koopa shells can come back to life after stomping on it
-- Adding Monte Mario agent
-- Multiple different backgrounds/palettes that the user can select from.
-- Documenting the whole engine
-- Mimicking the original SMB physics instead of SMW physics
-- Adding the learning track interface
-
-<h3 id="copyrights">Copyrights</h3>
-
-------
-This framework is not endorsed by Nintendo and is only intended for research purposes. Mario is a Nintendo character which the authors don't own any rights to. Nintendo is also the sole owner of all the graphical assets in the game. Any use of this framework is expected to be on a non-commercial basis. This framework was created by [Ahmed Khalifa](https://scholar.google.com/citations?user=DRcyg5kAAAAJ&hl=en), based on the original Mario AI Framework by [Sergey Karakovskiy](https://scholar.google.se/citations?user=6cEAqn8AAAAJ&hl=en), [Noor Shaker](https://scholar.google.com/citations?user=OK9tw1AAAAAJ&hl=en), and [Julian Togelius](https://scholar.google.com/citations?user=lr4I9BwAAAAJ&hl=en), which in turn was based on [Infinite Mario Bros](https://fantendo.fandom.com/wiki/Infinite_Mario_Bros.) by Markus Persson.
+- **Mario AI Framework**: the engine (`src/engine`), sprites (`img/`), the sample agents and generators in `src/agents` and `src/levelGenerators` other than ours, and the example levels in `levels/`. Its readme with the full credits is now [`docs/framework-README.md`](docs/framework-README.md).
+- **The A\* agent** in `src/agents/robinBaumgarten`, which comes with the framework. We only use it as a second tester.
+- **Our behavior tree agent from project 3** (`src/agents/behaviorTree`). Changes for this project: a constructor that takes the tree file, the new `tester_bt.xml`, and the "tree loaded" message only prints in debug mode.
+- No other libraries, just the JDK (Java2D + ImageIO for the pictures, the built in XML parser for the behavior tree).
+- Some of our chunks started out in the first version of this repo. We moved them into the difficulty folders and fixed the ones that broke our rules.

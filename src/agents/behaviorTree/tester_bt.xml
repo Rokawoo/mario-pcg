@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  p4 playtester tree, same agent as p3 but only cares about finishing
+  no farming, no coin hunting, no parking before the flag
+  the level generator loads this with new Agent("tester_bt.xml")
+-->
+<behaviortree name="PcgTester">
+  <parallel name="root">
+
+    <selector name="brain">
+
+      <!-- an enemy is right on top of us, stomp it or back off -->
+      <sequence name="survive">
+        <condition range="40">InDanger</condition>
+        <action>SetEvadeGoal</action>
+        <action>PlanMove</action>
+      </sequence>
+
+      <!-- grab power ups, small mario dies in one hit -->
+      <sequence name="powerUp">
+        <condition>PowerupVisible</condition>
+        <action>SetPowerupTarget</action>
+        <action>PlanMove</action>
+      </sequence>
+
+      <!-- otherwise just go for the flag -->
+      <sequence name="finish">
+        <action>SetFinishTarget</action>
+        <action force="true">PlanMove</action>
+      </sequence>
+
+      <action>SafeFallback</action>
+    </selector>
+
+    <succeeder name="fireSide">
+      <sequence name="shoot">
+        <condition>IsFire</condition>
+        <condition range="112">EnemyInFireLine</condition>
+        <action>ShootFireball</action>
+      </sequence>
+    </succeeder>
+
+  </parallel>
+</behaviortree>
