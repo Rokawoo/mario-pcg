@@ -123,7 +123,7 @@ public class TextView {
         if (c == 'y' || c == 'Y') return new Color(255, 120, 210);
         if (c == 'p') return new Color(255, 70, 160);
         if (c == '+' || c == 'f') return new Color(255, 160, 40);
-        if (c == 'M') return Color.WHITE;
+        if (c == 'M') return new Color(235, 20, 45); // mario, darker than goomba red
         if (c == 'F') return new Color(255, 240, 120);
         if ("e$q".indexOf(c) >= 0) return new Color(170, 140, 255); // maybe tiles
         return new Color(38, 38, 54);
