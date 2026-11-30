@@ -6,7 +6,7 @@ hand-drawn 8x16 chunks, snapped together only where mario can make the jump, eas
 
 ![a level](docs/img/level.png)
 
-**method:** constructive tiling with constraints (pcg I, spelunky) + generate and test with an agent (pcg II).
+**method:** constructive tiling with constraints (pcg I, spelunky) + generate and test with an agent (pcg II). text mode adds hill climbing + an adaptive level 2.
 
 ## how it works
 
@@ -81,7 +81,7 @@ jdk 17+. run from the repo root. builds into `bin/`.
 
 controls: wasd or arrows, space jump, shift run.
 
-## bonus: text to mario
+## text to mario
 
 `TextToMario [auto] [bt] [seed]`
 
@@ -91,7 +91,15 @@ build level 1 from chunk cards (only ones that fit show up, last pick = an end c
 - `bt` = our agent plays.
 - no args = you do both. click or 1 2 3 to pick, R reroll, BKSP undo, ESC quit.
 
-code: `TextToMario.java`, `ChunkPicker.java`, `TextView.java`
+**level 2 adapts** (experience driven pcg). while you play, 3 level 2s get made, hill climbed to an easier (1 -> 2), normal (1 -> 3) or harder (2 -> 3) curve, all playtested. at the flag: no hits + under 15s = harder, got hit or over 30s = easier, else normal. same mario, same spot, new level behind him.
+
+**hill climbing** (search based pcg). start from the dice guess. 500 times: swap 1 slot for a random chunk that fits both neighbors, keep it if the score didn't get worse. score = how far each slot's folder (rest 0, easy 1, medium 2, hard 3) is off the curve, -0.5 per repeated chunk.
+
+![hill climb](docs/img/hill_climb.png)
+
+why only level 2: it hits the curve (error 0.10 -> 0.05) but shrinks the range (137 -> 100 boxes below). hand-in levels want range, level 2 wants control.
+
+code: `TextToMario.java`, `ChunkPicker.java`, `TextView.java`, hill climb in `LevelGenerator.java`
 
 ## levels
 
@@ -126,6 +134,7 @@ unfair seam = climb 4+ or pit too big.
 
 - fit rule cuts the hilly corner (the impossible climbs): 159 -> 141 boxes. price of fair.
 - maybe tiles keep the shape but change the inside: 50 -> 87 different chunk looks.
+- hill climb squeezes it: 137 -> 100 boxes. control vs range, so hand-in levels skip it.
 
 ## third party
 

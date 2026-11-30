@@ -17,7 +17,7 @@ import engine.core.MarioResult;
 import engine.core.MarioTimer;
 import engine.helper.GameStatus;
 
-// chunk generator: snap chunks that fit, ramp difficulty, playtest
+// chunk generator: snap chunks that fit, hill climb toward a difficulty curve, playtest
 public class LevelGenerator implements MarioLevelGenerator {
     int chunkWidth = 8;
     int chunkHeight = 16;
@@ -34,7 +34,13 @@ public class LevelGenerator implements MarioLevelGenerator {
     public boolean useFitRule = true;
     public boolean usePlaytest = true;
     public boolean rollTiles = true;
+    public boolean useHillClimb = false; // text mode level 2 turns it on
     public boolean printTries = true;
+
+    // target curve: 1 = easy, 2 = medium, 3 = hard, rest slots = 0. text mode moves these
+    public double startTier = 1;
+    public double endTier = 3;
+    int climbSteps = 500;
 
     String[] tiers = {"easy", "medium", "hard"};
 
@@ -48,6 +54,7 @@ public class LevelGenerator implements MarioLevelGenerator {
     // for log + pictures
     public ArrayList<Chunk> placed = new ArrayList<Chunk>();
     public ArrayList<Integer> placedX = new ArrayList<Integer>();
+    public ArrayList<Chunk> firstGuess = new ArrayList<Chunk>();
     public int tries = 0;
     public boolean passed = false;
 
@@ -168,17 +175,27 @@ public class LevelGenerator implements MarioLevelGenerator {
 
         Chunk end = randomChunk(endChunks);
         int endX = model.getWidth() - end.width;
+        Chunk start = randomChunk(startChunks);
+        int slots = (endX - start.width) / chunkWidth;
 
-        Chunk prev = randomChunk(startChunks);
-        placeChunk(model, prev, 0);
-        int x = prev.width;
-
-        int slots = (endX - x) / chunkWidth;
+        // first guess: dice ramp, left to right
+        ArrayList<Chunk> middle = new ArrayList<Chunk>();
+        Chunk prev = start;
         for (int i = 0; i < slots; i++) {
-            Chunk next = pickChunk(slotType(i, slots), prev);
-            placeChunk(model, next, x);
-            x = x + next.width;
+            Chunk next = pickChunk(slotType(i, slots), prev, middle);
+            middle.add(next);
             prev = next;
+        }
+        firstGuess = new ArrayList<Chunk>(middle);
+        if (useHillClimb) {
+            hillClimb(start, middle);
+        }
+
+        placeChunk(model, start, 0);
+        int x = start.width;
+        for (Chunk c : middle) {
+            placeChunk(model, c, x);
+            x = x + c.width;
         }
 
         // fill + flag
@@ -197,18 +214,6 @@ public class LevelGenerator implements MarioLevelGenerator {
         return list.get(random.nextInt(list.size()));
     }
 
-    // Convert the blocks in chunk txt file to level blocks, maybe tiles get rolled here
-    void placeChunk(MarioLevelModel model, Chunk chunk, int startX) {
-        Random r = rollTiles ? random : null;
-        for (int y = 0; y < chunkHeight; y++) {
-            for (int x = 0; x < chunk.width; x++) {
-                model.setBlock(startX + x, y, Chunk.roll(chunk.rows[y].charAt(x), r));
-            }
-        }
-        placed.add(chunk);
-        placedX.add(startX);
-    }
-
     // which folder for slot i
     public String slotType(int i, int n) {
         if (i % 3 == 2) {
@@ -223,13 +228,13 @@ public class LevelGenerator implements MarioLevelGenerator {
         return tiers[Math.min(tier, 2)];
     }
 
-    Chunk pickChunk(String type, Chunk prev) {
+    Chunk pickChunk(String type, Chunk prev, ArrayList<Chunk> soFar) {
         ArrayList<Chunk> options = new ArrayList<Chunk>();
         for (Chunk c : middleChunks.get(type)) {
             if (useFitRule && !fits(prev, c)) {
                 continue;
             }
-            if (usedRecently(c)) {
+            if (usedRecently(c, soFar)) {
                 continue;
             }
             options.add(c);
@@ -253,14 +258,87 @@ public class LevelGenerator implements MarioLevelGenerator {
     }
 
     // no repeats in last 2
-    boolean usedRecently(Chunk c) {
-        int n = placed.size();
+    boolean usedRecently(Chunk c, ArrayList<Chunk> soFar) {
+        int n = soFar.size();
         for (int i = Math.max(0, n - 2); i < n; i++) {
-            if (placed.get(i) == c) {
+            if (soFar.get(i) == c) {
                 return true;
             }
         }
         return false;
+    }
+
+    // swap 1 slot for a random chunk that fits both neighbors, keep it if the score didnt get worse
+    void hillClimb(Chunk start, ArrayList<Chunk> middle) {
+        String[] folders = {"rest", "easy", "medium", "hard"};
+        double best = score(middle);
+        for (int step = 0; step < climbSteps; step++) {
+            int i = random.nextInt(middle.size());
+            Chunk next = randomChunk(middleChunks.get(folders[random.nextInt(4)]));
+            Chunk before = i == 0 ? start : middle.get(i - 1);
+            Chunk after = i == middle.size() - 1 ? null : middle.get(i + 1);
+            if (useFitRule && (!fits(before, next) || (after != null && !fits(next, after)))) {
+                continue;
+            }
+
+            Chunk old = middle.get(i);
+            middle.set(i, next);
+            double s = score(middle);
+            if (s >= best) {
+                best = s;
+            } else {
+                middle.set(i, old);
+            }
+        }
+    }
+
+    // higher = better. misses the curve = bad, same chunk twice = a bit bad
+    double score(ArrayList<Chunk> middle) {
+        double s = -curveError(middle) * middle.size();
+        for (int i = 0; i < middle.size(); i++) {
+            for (int j = 0; j < i; j++) {
+                if (middle.get(i) == middle.get(j)) {
+                    s -= 0.5;
+                }
+            }
+        }
+        return s;
+    }
+
+    // avg squared miss between each slot's folder and the target curve
+    public double curveError(ArrayList<Chunk> middle) {
+        double sum = 0;
+        for (int i = 0; i < middle.size(); i++) {
+            double miss = tier(middle.get(i)) - target(i, middle.size());
+            sum += miss * miss;
+        }
+        return sum / middle.size();
+    }
+
+    public double target(int i, int n) {
+        if (i % 3 == 2) {
+            return 0;
+        }
+        return startTier + (endTier - startTier) * i / (n - 1.0);
+    }
+
+    public static double tier(Chunk c) {
+        if (c.type.equals("easy")) return 1;
+        if (c.type.equals("medium")) return 2;
+        if (c.type.equals("hard")) return 3;
+        return 0;
+    }
+
+    // Convert the blocks in chunk txt file to level blocks, maybe tiles get rolled here
+    void placeChunk(MarioLevelModel model, Chunk chunk, int startX) {
+        Random r = rollTiles ? random : null;
+        for (int y = 0; y < chunkHeight; y++) {
+            for (int x = 0; x < chunk.width; x++) {
+                model.setBlock(startX + x, y, Chunk.roll(chunk.rows[y].charAt(x), r));
+            }
+        }
+        placed.add(chunk);
+        placedX.add(startX);
     }
 
     // did our agent reach the flag

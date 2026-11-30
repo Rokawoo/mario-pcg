@@ -206,7 +206,7 @@ public class ChunkPicker {
             Chunk c = preview.get(i);
             for (int y = 0; y < 16; y++) {
                 for (int x = 0; x < 8; x++) {
-                    char ch = c.rows[y].charAt(x);
+                    char ch = previewChar(c, x, y);
                     if (ch != '-') {
                         Color col = TextView.charColor(ch);
                         g.setColor(i >= built.size() ? col.darker().darker() : col);
@@ -229,7 +229,7 @@ public class ChunkPicker {
             g.fillRect(x0, cardY, cardW, 128);
             for (int y = 0; y < 16; y++) {
                 for (int x = 0; x < 8; x++) {
-                    TextView.drawChar(g, c.rows[y].charAt(x), x0 + x * 8, cardY + y * 8, 8);
+                    TextView.drawChar(g, previewChar(c, x, y), x0 + x * 8, cardY + y * 8, 8);
                 }
             }
             g.setStroke(new BasicStroke(i == hover ? 1.5f : 1f));
@@ -244,6 +244,24 @@ public class ChunkPicker {
             String name = c.name.length() > 15 ? c.name.substring(0, 15) : c.name;
             g.drawString(name, x0, cardY + 138);
         }
+    }
+
+    // end chunks: whole flag pole like the game draws it, F on top
+    char previewChar(Chunk c, int x, int y) {
+        char ch = c.rows[y].charAt(x);
+        boolean pole = false;
+        for (String row : c.rows) {
+            if (row.indexOf('F') == x) {
+                pole = true;
+            }
+        }
+        if (pole && y == 1) {
+            return 'F';
+        }
+        if (pole && y > 1 && (ch == '-' || ch == 'F')) {
+            return '|';
+        }
+        return ch;
     }
 
     static Color typeColor(String type) {

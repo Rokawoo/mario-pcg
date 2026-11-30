@@ -15,7 +15,7 @@ public class TextView {
     static Font big = new Font(Font.MONOSPACED, Font.BOLD, 15);
     static Font small = new Font(Font.MONOSPACED, Font.BOLD, 9);
 
-    static void drawWorld(Graphics2D g, MarioWorld world, int checkpointX, MarioRender render, String label) {
+    static void drawWorld(Graphics2D g, MarioWorld world, MarioRender render, String label) {
         g.setColor(background);
         g.fillRect(0, 0, 256, 240);
         int camX = (int) world.cameraX;
@@ -23,13 +23,7 @@ public class TextView {
 
         for (int tx = camX / 16; tx <= camX / 16 + 16; tx++) {
             for (int ty = Math.max(0, camY / 16); ty <= camY / 16 + 15; ty++) {
-                char c = tileChar(world.level.getBlock(tx, ty));
-                if (tx == checkpointX && ty >= 3 && ty <= 13 && c == '-') {
-                    // fake level 1 flag
-                    drawChar(g, ty == 3 ? 'F' : '|', tx * 16 - camX, ty * 16 - camY, 16, flagColor);
-                } else {
-                    drawChar(g, c, tx * 16 - camX, ty * 16 - camY, 16);
-                }
+                drawChar(g, tileChar(world.level.getBlock(tx, ty)), tx * 16 - camX, ty * 16 - camY, 16);
             }
         }
 
