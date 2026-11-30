@@ -52,101 +52,6 @@ public class DrawLevels {
         System.out.println("pictures saved to docs/img");
     }
 
-    static BufferedImage drawLevel(String text) {
-        MarioLevel level = new MarioLevel(text, false);
-        BufferedImage img = new BufferedImage(level.tileWidth * T, level.tileHeight * T, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = img.createGraphics();
-        drawTiles(g, level);
-
-        g.drawImage(Assets.smallMario[0][0], level.marioTileX * T, level.marioTileY * T, null);
-        g.drawImage(tile(41), level.exitTileX * T - 8, Math.max(1, level.exitTileY - 11) * T + 16, null);
-        g.dispose();
-        return img;
-    }
-
-    static void drawTiles(Graphics2D g, MarioLevel level) {
-        for (int x = 0; x < level.tileWidth; x++) {
-            for (int y = 0; y < level.tileHeight; y++) {
-                g.drawImage(tile(42), x * T, y * T, null);
-            }
-        }
-        // plants behind pipes
-        for (int x = 0; x < level.tileWidth; x++) {
-            for (int y = 0; y < level.tileHeight; y++) {
-                if (level.getSpriteType(x, y) == SpriteType.ENEMY_FLOWER) {
-                    g.drawImage(enemy(SpriteType.ENEMY_FLOWER.getStartIndex()), x * T + 9, y * T - 26, null);
-                }
-            }
-        }
-        for (int x = 0; x < level.tileWidth; x++) {
-            for (int y = 0; y < level.tileHeight; y++) {
-                int index = level.getBlock(x, y);
-                if (index != 0) {
-                    g.drawImage(tile(index), x * T, y * T, null);
-                }
-            }
-        }
-        for (int x = 0; x < level.tileWidth; x++) {
-            for (int y = 0; y < level.tileHeight; y++) {
-                SpriteType type = level.getSpriteType(x, y);
-                if (type != SpriteType.NONE && type != SpriteType.ENEMY_FLOWER) {
-                    drawEnemy(g, type, x * T + 8, y * T + 15);
-                }
-            }
-        }
-    }
-
-    // games spawn offsets
-    static void drawEnemy(Graphics2D g, SpriteType type, int px, int py) {
-        boolean winged = type.getValue() % 2 == 1;
-        boolean koopa = type == SpriteType.RED_KOOPA || type == SpriteType.RED_KOOPA_WINGED
-                || type == SpriteType.GREEN_KOOPA || type == SpriteType.GREEN_KOOPA_WINGED;
-        Image wing = enemy(32);
-        if (winged && !koopa) {
-            g.drawImage(wing, px - 22, py - 37, null);
-            g.drawImage(wing, px + 22, py - 37, -16, 32, null);
-        }
-        g.drawImage(enemy(type.getStartIndex()), px - 8, py - 31, null);
-        if (winged && koopa) {
-            g.drawImage(wing, px - 17, py - 39, null);
-        }
-    }
-
-    static Image tile(int index) {
-        return Assets.level[index % 8][index / 8];
-    }
-
-    static Image enemy(int index) {
-        return Assets.enemies[index % 8][index / 8];
-    }
-
-    // mario + flag go in a cut off column
-    static BufferedImage drawChunk(Chunk c) {
-        String text = "";
-        for (int y = 0; y < c.rows.length; y++) {
-            String extra = y == 0 ? "F" : (y == 1 ? "M" : "-");
-            text += c.rows[y].replace("M", "-").replace("F", "-") + extra + "\n";
-        }
-        MarioLevel level = new MarioLevel(text, false);
-        BufferedImage img = new BufferedImage(c.width * T, c.rows.length * T, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = img.createGraphics();
-        drawTiles(g, level);
-        for (int y = 0; y < c.rows.length; y++) {
-            int x = c.rows[y].indexOf('M');
-            if (x >= 0) {
-                g.drawImage(Assets.smallMario[0][0], x * T, y * T, null);
-            }
-            x = c.rows[y].indexOf('F');
-            if (x >= 0) {
-                g.setColor(Color.WHITE);
-                g.fillRect(x * T + 7, (y - 8) * T, 2, 9 * T);
-                g.drawImage(tile(41), x * T - 8, (y - 8) * T, null);
-            }
-        }
-        g.dispose();
-        return img;
-    }
-
     static void drawHandIn() throws Exception {
         File[] files = new File(handInFolder).listFiles();
         if (files == null) {
@@ -383,6 +288,101 @@ public class DrawLevels {
         }
         g.dispose();
         save(img, "docs/img/ramp.png");
+    }
+
+    static BufferedImage drawLevel(String text) {
+        MarioLevel level = new MarioLevel(text, false);
+        BufferedImage img = new BufferedImage(level.tileWidth * T, level.tileHeight * T, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        drawTiles(g, level);
+
+        g.drawImage(Assets.smallMario[0][0], level.marioTileX * T, level.marioTileY * T, null);
+        g.drawImage(tile(41), level.exitTileX * T - 8, Math.max(1, level.exitTileY - 11) * T + 16, null);
+        g.dispose();
+        return img;
+    }
+
+    // mario + flag go in a cut off column
+    static BufferedImage drawChunk(Chunk c) {
+        String text = "";
+        for (int y = 0; y < c.rows.length; y++) {
+            String extra = y == 0 ? "F" : (y == 1 ? "M" : "-");
+            text += c.rows[y].replace("M", "-").replace("F", "-") + extra + "\n";
+        }
+        MarioLevel level = new MarioLevel(text, false);
+        BufferedImage img = new BufferedImage(c.width * T, c.rows.length * T, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        drawTiles(g, level);
+        for (int y = 0; y < c.rows.length; y++) {
+            int x = c.rows[y].indexOf('M');
+            if (x >= 0) {
+                g.drawImage(Assets.smallMario[0][0], x * T, y * T, null);
+            }
+            x = c.rows[y].indexOf('F');
+            if (x >= 0) {
+                g.setColor(Color.WHITE);
+                g.fillRect(x * T + 7, (y - 8) * T, 2, 9 * T);
+                g.drawImage(tile(41), x * T - 8, (y - 8) * T, null);
+            }
+        }
+        g.dispose();
+        return img;
+    }
+
+    static void drawTiles(Graphics2D g, MarioLevel level) {
+        for (int x = 0; x < level.tileWidth; x++) {
+            for (int y = 0; y < level.tileHeight; y++) {
+                g.drawImage(tile(42), x * T, y * T, null);
+            }
+        }
+        // plants behind pipes
+        for (int x = 0; x < level.tileWidth; x++) {
+            for (int y = 0; y < level.tileHeight; y++) {
+                if (level.getSpriteType(x, y) == SpriteType.ENEMY_FLOWER) {
+                    g.drawImage(enemy(SpriteType.ENEMY_FLOWER.getStartIndex()), x * T + 9, y * T - 26, null);
+                }
+            }
+        }
+        for (int x = 0; x < level.tileWidth; x++) {
+            for (int y = 0; y < level.tileHeight; y++) {
+                int index = level.getBlock(x, y);
+                if (index != 0) {
+                    g.drawImage(tile(index), x * T, y * T, null);
+                }
+            }
+        }
+        for (int x = 0; x < level.tileWidth; x++) {
+            for (int y = 0; y < level.tileHeight; y++) {
+                SpriteType type = level.getSpriteType(x, y);
+                if (type != SpriteType.NONE && type != SpriteType.ENEMY_FLOWER) {
+                    drawEnemy(g, type, x * T + 8, y * T + 15);
+                }
+            }
+        }
+    }
+
+    // games spawn offsets
+    static void drawEnemy(Graphics2D g, SpriteType type, int px, int py) {
+        boolean winged = type.getValue() % 2 == 1;
+        boolean koopa = type == SpriteType.RED_KOOPA || type == SpriteType.RED_KOOPA_WINGED
+                || type == SpriteType.GREEN_KOOPA || type == SpriteType.GREEN_KOOPA_WINGED;
+        Image wing = enemy(32);
+        if (winged && !koopa) {
+            g.drawImage(wing, px - 22, py - 37, null);
+            g.drawImage(wing, px + 22, py - 37, -16, 32, null);
+        }
+        g.drawImage(enemy(type.getStartIndex()), px - 8, py - 31, null);
+        if (winged && koopa) {
+            g.drawImage(wing, px - 17, py - 39, null);
+        }
+    }
+
+    static Image tile(int index) {
+        return Assets.level[index % 8][index / 8];
+    }
+
+    static Image enemy(int index) {
+        return Assets.enemies[index % 8][index / 8];
     }
 
     static Graphics2D start(BufferedImage img, Color background) {

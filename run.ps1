@@ -4,7 +4,7 @@
 #   .\run.ps1 GenerateLevels
 #   .\run.ps1 Evaluate compare 100
 #   .\run.ps1 DrawLevels
-#   .\run.ps1 TextToMario         bonus: click level 1, text -> real game
+#   .\run.ps1 TextToMario [auto] [bt] [seed]   bonus, see README
 param(
     [string]$Main = "GenerateLevel",
     [Parameter(ValueFromRemainingArguments = $true)] $Rest

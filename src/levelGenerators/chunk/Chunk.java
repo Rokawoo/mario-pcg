@@ -19,25 +19,6 @@ public class Chunk {
         readEdges();
     }
 
-    // can mario stand on it
-    public static boolean isSolid(char c) {
-        return "X#%SCULQ!?@DtT<>[]*Bb".indexOf(c) >= 0;
-    }
-
-    public static boolean isEnemy(char c) {
-        return "gGkKrRyYE".indexOf(c) >= 0;
-    }
-
-    // lowest floor in column x, -1 = pit
-    public int floorAt(int x) {
-        for (int y = rows.length - 1; y > 0; y--) {
-            if (isSolid(rows[y].charAt(x)) && !isSolid(rows[y - 1].charAt(x))) {
-                return y;
-            }
-        }
-        return -1;
-    }
-
     void readEdges() {
         lead = 0;
         while (lead < width && floorAt(lead) == -1) {
@@ -53,6 +34,25 @@ public class Chunk {
             inY = floorAt(lead);
             outY = floorAt(width - 1 - trail);
         }
+    }
+
+    // lowest floor in column x, -1 = pit
+    public int floorAt(int x) {
+        for (int y = rows.length - 1; y > 0; y--) {
+            if (isSolid(rows[y].charAt(x)) && !isSolid(rows[y - 1].charAt(x))) {
+                return y;
+            }
+        }
+        return -1;
+    }
+
+    // can mario stand on it
+    public static boolean isSolid(char c) {
+        return "X#%SCULQ!?@DtT<>[]*Bb".indexOf(c) >= 0;
+    }
+
+    public static boolean isEnemy(char c) {
+        return "gGkKrRyYE".indexOf(c) >= 0;
     }
 
     public int countEnemies() {
