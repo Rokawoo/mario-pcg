@@ -2,26 +2,61 @@
 
 cs 387 p4. team **LuigiDidItBetter**.
 
-hand-drawn 8x16 chunks, snapped together only where mario can make the jump, easy to hard. our p3 agent playtests every level.
+you build level 1 from chunks and play it as raw text. that's the trial. how you do sets the difficulty. at the flag it glitches into real mario, and level 2 is built for your skill.
 
 ![a level](docs/img/level.png)
 
-**method:** constructive tiling with constraints (pcg I, spelunky) + generate and test with an agent (pcg II). text mode adds hill climbing + an adaptive level 2.
+**methods:**
+- constructive tiling with constraints (pcg I, spelunky)
+- generate and test with an agent (pcg II)
+- hill climbing toward a difficulty curve (search based)
+- the trial sets that curve (experience driven)
 
-## how it works
+## setup
+
+jdk 17+. run from the repo root. builds into `bin/`.
+
+- windows: `.\run.ps1 [Program] [args]`
+- mac/linux: `./run.sh [Program] [args]`
+- no program = the game.
+
+## play
+
+1. **build level 1.** pick 6 chunks, 3 cards each, then an end chunk with the flag. only chunks that fit show up.
+2. **trial.** play it as raw text. we time you and count hits (losing a power-up).
+3. **flag.** glitches into real mario. same mario, same spot, same coins + timer.
+4. **level 2.** built for how the trial went:
+
+| trial | level 2 | difficulty curve | enemies + pits |
+|---|---|---|---|
+| no hits, under 15s | harder | 3.5 -> 7 | ~30 |
+| in between | normal | 2 -> 6 | ~20 |
+| got hit or over 30s | easier | 1.5 -> 4 | ~11 |
+
+- all 3 level 2s get made + playtested while you play. no waiting.
+- controls: wasd or arrows, space jump, shift run, ESC quit.
+- picking: click or 1 2 3, R reroll, BKSP undo.
+- `TextToMario auto` = the pcg picks level 1, you watch. `bt` = our agent plays. a number = seed.
+
+code: `TextToMario.java`, `ChunkPicker.java`, `TextView.java`
+
+## how the pcg works
 
 ```mermaid
 flowchart TD
     A["load chunks"] --> B["read each chunk's edges"]
     B --> C["start chunk"]
-    C --> D["next slot: rest every 3rd,<br/>else easy to hard"]
+    C --> D["next slot: rest every 3rd,<br/>else dice roll easy to hard"]
     D --> E["chunks that fit the last one"]
     E -- "none" --> F["flat ground"]
-    E -- "some" --> G["place a random one,<br/>roll its maybe tiles"]
+    E -- "some" --> G["pick a random one"]
     F --> G
     G -- "more room" --> D
-    G -- "full" --> H["fill + end chunk"]
-    H --> I{"our agent plays it"}
+    G -- "full" --> H{"level 2?"}
+    H -- "yes" --> L["hill climb toward<br/>the trial's curve"]
+    H -- "no, hand-in" --> M["place chunks, roll maybe tiles,<br/>fill + end chunk"]
+    L --> M
+    M --> I{"our agent plays it"}
     I -- "wins" --> J["save"]
     I -- "loses" --> K["new level, max 10 tries"]
     K --> C
@@ -29,17 +64,25 @@ flowchart TD
 
 code: [`LevelGenerator.java`](src/levelGenerators/chunk/LevelGenerator.java), [`Chunk.java`](src/levelGenerators/chunk/Chunk.java)
 
-**1. chunks.** `chunks/`, folder = difficulty: `start`, `middle/rest|easy|medium|hard`, `end`. 50 total. edge pits max 2, no enemies in the 2 edge columns, all 44 middle ones beatable alone (worst roll).
+**1. chunks.** 8x16 txt files in `chunks/`. folder = difficulty: `start`, `middle/rest|easy|medium|hard`, `end`. 50 total.
+- edge pits max 2.
+- no enemies in the 2 edge columns.
+- all 44 middle ones beatable alone (worst roll).
 
-**maybe tiles** (spelunky style): `e` = goomba / koopa / nothing, `$` = coin / nothing, `q` = ? block / brick. rolled every time a chunk is placed, seeded. dashed boxes below. they never change the floor, so edges + fit rule still hold.
+**2. maybe tiles.** spelunky style. rolled each time a chunk is placed, seeded.
+- `e` = goomba / koopa / nothing
+- `$` = coin / nothing
+- `q` = ? block / brick
+- they never change the floor, so edges stay the same.
+- dashed boxes below. lavender on the level 1 cards.
 
 ![chunks](docs/img/chunks.png)
 
-**2. edges.** per column: first tile mario can stand on, none = pit. keep floor row + pit count per edge. read from tiles, no labels.
+**3. edges.** per column: first tile mario can stand on, none = pit. keep floor row + pit count per edge. read from tiles, no labels.
 
 ![edges](docs/img/edges.png)
 
-**3. fit rule.** B goes after A only if mario can get on it. mario jumps ~4.2 up, ~5.4 forward walking. we stay under.
+**4. fit rule.** B goes after A only if mario can get on it. mario jumps ~4.2 up, ~5.4 forward walking. we stay under.
 
 | climb | max pit |
 |---|---|
@@ -50,64 +93,48 @@ code: [`LevelGenerator.java`](src/levelGenerators/chunk/LevelGenerator.java), [`
 
 ![fit rule](docs/img/fit_rule.png)
 
-**4. pacing.** 16 slots. every 3rd = rest, the rest go easy -> hard with a dice roll in between.
+**5. first guess.** 16 slots. every 3rd = rest. the rest roll easy -> hard. hand-in levels skip to step 7.
 
 ![ramp](docs/img/ramp.png)
 
-**5. playtest.** p3 behavior tree, small mario, "just finish" tree ([`tester_bt.xml`](src/agents/behaviorTree/tester_bt.xml)). no flag = new level. not a*: it thinks on wall clock time, flipped 5/24 results on a busy pc. ours is deterministic, so seed = same level.
+**6. hill climbing** (level 2).
+- chunk difficulty = folder (rest 0, easy 1, medium 2, hard 3) + enemies + pit columns.
+- maybe enemies count as enemies (worst case). `$` and `q` don't count.
+- target curve: rest slots 0, the rest ramp start -> end. the trial picks start + end.
+- 500 times: swap 1 slot for a random chunk that fits both neighbors. keep it if the score didn't get worse.
+- score = how far each slot is off the curve, -0.5 per repeated chunk.
+- why not just the dice: it only knows folders, and folders overlap (easy 0-3 enemies + pits, hard 1-4).
+
+![hill climb](docs/img/hill_climb.png)
+
+**7. playtest.** p3 behavior tree, small mario, "just finish" tree ([`tester_bt.xml`](src/agents/behaviorTree/tester_bt.xml)). no flag = new level.
+- not a*: it thinks on wall clock time, flipped 5/24 results on a busy pc.
+- ours is deterministic, so seed = same level.
 
 **seed 7, all together:**
 
 ![assembly](docs/img/assembly.png)
 
-## setup
-
-jdk 17+. run from the repo root. builds into `bin/`.
-
-- windows: `.\run.ps1 <Program> [args]`
-- mac/linux: `./run.sh <Program> [args]`
-
 ## run
 
 | command | does |
 |---|---|
-| (nothing) | random seed, watch our agent play it |
-| `GenerateLevel 42` | seed 42 -> `levels/test/`, watch it |
+| (nothing) | the game |
+| `TextToMario auto bt 42` | watch: pcg builds, our agent plays |
+| `GenerateLevel 42` | one level -> `levels/test/`, watch our agent |
 | `GenerateLevels` | the 25 hand-in levels |
-| `PlayLevel levels/LuigiDidItBetter/lvl-3.txt` | you play |
+| `PlayLevel levels/LuigiDidItBetter/lvl-3.txt` | play a hand-in level |
 | `Evaluate chunks` | every chunk alone, both agents |
 | `Evaluate compare 100` | experiment below |
-| `DrawLevels` | redraws `docs/img` |
-
-controls: wasd or arrows, space jump, shift run.
-
-## text to mario
-
-`TextToMario [auto] [bt] [seed]`
-
-build level 1 from chunk cards (only ones that fit show up, last pick = an end chunk with the flag). play it as raw text. hit the flag, it glitches into the real game. level 2 keeps going.
-
-- `auto` = pcg picks, you watch. same ramp as the generator.
-- `bt` = our agent plays.
-- no args = you do both. click or 1 2 3 to pick, R reroll, BKSP undo, ESC quit.
-
-**level 2 adapts** (experience driven pcg). while you play, 3 level 2s get made, hill climbed to an easier (1.5 -> 4), normal (2 -> 6) or harder (3.5 -> 7) curve, all playtested. ~11 / 20 / 30 enemies + pits per level. at the flag: no hits + under 15s = harder, got hit or over 30s = easier, else normal. same mario, same spot, new level behind him.
-
-**hill climbing** (search based pcg). chunk difficulty = folder (rest 0, easy 1, medium 2, hard 3) + enemies + pit columns. the dice only knows the folder, and folders overlap a lot (easy 0-3 enemies+pits, hard 1-4). start from the dice guess. 500 times: swap 1 slot for a random chunk that fits both neighbors, keep it if the score didn't get worse. score = how far each slot is off the curve, -0.5 per repeated chunk.
-
-![hill climb](docs/img/hill_climb.png)
-
-1000 levels: curve error 1.35 (dice) -> 0.07, repeated chunks 2.2 -> 0.03 per level. why only level 2: it also shrinks the range (137 -> 85 boxes below). hand-in levels want range, level 2 wants control.
-
-code: `TextToMario.java`, `ChunkPicker.java`, `TextView.java`, hill climb in `LevelGenerator.java`
+| `DrawLevels` | redraws `docs/img`, prints the range + hill climb numbers |
 
 ## levels
 
-`levels/LuigiDidItBetter/lvl-1..25.txt`. seed = level number, same seed = same level. `log.txt` = chunks used.
+`levels/LuigiDidItBetter/lvl-1..25.txt`. seed = level number, same seed = same level. `log.txt` = chunks used. dice ramp, no hill climb (see below).
 
 ## experiments
 
-`Evaluate compare 100`: seeds 1000-1099, small mario, 40s. a* runs alone, close other stuff. ~11 min.
+`Evaluate compare 100`: seeds 1000-1099, small mario, 40s. a* runs alone, close other stuff. ~15 min.
 
 | version | our agent | a* | unfair seams / level |
 |---|---|---|---|
@@ -128,13 +155,17 @@ unfair seam = climb 4+ or pit too big.
 | middle | 3.9 | 3.6 |
 | last third | 3.9 | 2.0 |
 
+**hill climb vs dice** (`DrawLevels`, 1000 levels):
+- curve error 1.35 -> 0.07.
+- repeated chunks 2.2 -> 0.03 per level.
+
 **expressive range** (`DrawLevels`): 1000 levels per version, each one dropped in a box by danger (enemies + pit columns) and hilliness (how much the floor goes up and down). darker = more levels.
 
 ![expressive range](docs/img/expressive_range.png)
 
 - fit rule cuts the hilly corner (the impossible climbs): 159 -> 141 boxes. price of fair.
 - maybe tiles keep the shape but change the inside: 50 -> 87 different chunk looks.
-- hill climb squeezes it: 137 -> 85 boxes. control vs range, so hand-in levels skip it.
+- hill climb squeezes it: 137 -> 85 boxes. control vs range. so hand-in levels skip it, level 2 uses it.
 
 ## third party
 
