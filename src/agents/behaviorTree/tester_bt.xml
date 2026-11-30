@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- p4 tester: survive, grab power ups, go for the flag -->
+<behaviortree name="PcgTester">
+  <parallel name="root">
+
+    <selector name="brain">
+
+      <!-- enemy close: stomp or back off -->
+      <sequence name="survive">
+        <condition range="40">InDanger</condition>
+        <action>SetEvadeGoal</action>
+        <action>PlanMove</action>
+      </sequence>
+
+      <!-- power ups -->
+      <sequence name="powerUp">
+        <condition>PowerupVisible</condition>
+        <action>SetPowerupTarget</action>
+        <action>PlanMove</action>
+      </sequence>
+
+      <!-- flag -->
+      <sequence name="finish">
+        <action>SetFinishTarget</action>
+        <action force="true">PlanMove</action>
+      </sequence>
+
+      <action>SafeFallback</action>
+    </selector>
+
+    <succeeder name="fireSide">
+      <sequence name="shoot">
+        <condition>IsFire</condition>
+        <condition range="112">EnemyInFireLine</condition>
+        <action>ShootFireball</action>
+      </sequence>
+    </succeeder>
+
+  </parallel>
+</behaviortree>

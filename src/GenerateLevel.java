@@ -1,10 +1,32 @@
+import java.util.Random;
+
 import engine.core.MarioGame;
-import engine.core.MarioLevelGenerator;
 import engine.core.MarioLevelModel;
 import engine.core.MarioResult;
 import engine.core.MarioTimer;
+import levelGenerators.chunk.LevelGenerator;
 
 public class GenerateLevel {
+    // java GenerateLevel [seed]
+    public static void main(String[] args) {
+        long seed = args.length > 0 ? Long.parseLong(args[0]) : new Random().nextInt(100000);
+        System.out.println("seed " + seed + ", building + playtesting (takes a few secs)");
+
+        LevelGenerator generator = new LevelGenerator(seed);
+        String level = generator.getGeneratedLevel(new MarioLevelModel(150, 16), new MarioTimer(5 * 60 * 60 * 1000));
+        System.out.println("tries: " + generator.tries);
+        System.out.println("chunks: " + generator.describe());
+
+        String file = "levels/test/seed-" + seed + ".txt";
+        LevelGenerator.saveLevel(level, file);
+        System.out.println("saved " + file);
+
+        MarioGame game = new MarioGame();
+        // play it yourself:
+        // printResults(game.playGame(level, 200, 0));
+        printResults(game.runGame(new agents.behaviorTree.Agent("tester_bt.xml"), level, 40, 0, true));
+    }
+
     public static void printResults(MarioResult result) {
         System.out.println("****************************************************************");
         System.out.println("Game Status: " + result.getGameStatus().toString() +
@@ -19,13 +41,5 @@ public class GenerateLevel {
         System.out.println("Bricks: " + result.getNumDestroyedBricks() + " Jumps: " + result.getNumJumps() +
                 " Max X Jump: " + result.getMaxXJump() + " Max Air Time: " + result.getMaxJumpAirTime());
         System.out.println("****************************************************************");
-    }
-
-    public static void main(String[] args) {
-        MarioLevelGenerator generator = new levelGenerators.chunk.LevelGenerator();
-        String level = generator.getGeneratedLevel(new MarioLevelModel(150, 16), new MarioTimer(5 * 60 * 60 * 1000));
-        MarioGame game = new MarioGame();
-        // printResults(game.playGame(level, 200, 0));
-        printResults(game.runGame(new agents.robinBaumgarten.Agent(), level, 20, 0, true));
     }
 }

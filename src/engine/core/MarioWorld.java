@@ -95,6 +95,11 @@ public class MarioWorld {
         this.sprites.add(this.mario);
     }
 
+    // p4: for text mode
+    public ArrayList<MarioSprite> getSprites() {
+        return sprites;
+    }
+
     public ArrayList<MarioSprite> getEnemies() {
         ArrayList<MarioSprite> enemies = new ArrayList<>();
         for (MarioSprite sprite : sprites) {
