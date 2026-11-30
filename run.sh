@@ -6,6 +6,6 @@ find src -name '*.java' > bin/sources.txt
 javac -nowarn -encoding UTF-8 -d bin @bin/sources.txt || exit 1
 cp src/agents/behaviorTree/*.xml bin/agents/behaviorTree/
 
-main=${1:-GenerateLevel}
+main=${1:-TextToMario}
 [ $# -gt 0 ] && shift
 java -cp bin "$main" "$@"

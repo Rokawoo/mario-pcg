@@ -1,12 +1,12 @@
 # build + run
-#   .\run.ps1                    random seed, watch it play
+#   .\run.ps1                    the game
+#   .\run.ps1 TextToMario auto bt 42
 #   .\run.ps1 GenerateLevel 42
 #   .\run.ps1 GenerateLevels
 #   .\run.ps1 Evaluate compare 100
 #   .\run.ps1 DrawLevels
-#   .\run.ps1 TextToMario [auto] [bt] [seed]   bonus, see README
 param(
-    [string]$Main = "GenerateLevel",
+    [string]$Main = "TextToMario",
     [Parameter(ValueFromRemainingArguments = $true)] $Rest
 )
 

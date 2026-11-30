@@ -347,6 +347,8 @@ public class DrawLevels {
         double[][] danger = new double[v][n];
         double[][] hills = new double[v][n];
         int[] looks = new int[v];
+        double[] curveErr = new double[v];
+        double[] repeats = new double[v];
         double maxDanger = 1;
         double maxHills = 0.1;
         for (int k = 0; k < v; k++) {
@@ -374,6 +376,17 @@ public class DrawLevels {
                         look += row.substring(px, px + generator.placed.get(j).width);
                     }
                     seen.add(look);
+                }
+
+                // hill climb vs dice: distance to the curve + repeated chunks
+                ArrayList<Chunk> middle = new ArrayList<Chunk>(generator.placed.subList(1, generator.placed.size() - 1));
+                curveErr[k] += generator.curveError(middle) / n;
+                for (int a = 0; a < middle.size(); a++) {
+                    for (int b = 0; b < a; b++) {
+                        if (middle.get(a) == middle.get(b)) {
+                            repeats[k] += 1.0 / n;
+                        }
+                    }
                 }
             }
             looks[k] = seen.size();
@@ -420,7 +433,8 @@ public class DrawLevels {
             g.setFont(new Font("SansSerif", Font.BOLD, 14));
             g.drawString(used + " boxes used, " + looks[k] + " chunk looks", x0, y0 + size + 40);
             System.out.println(names[k] + ": " + used + " boxes, " + looks[k] + " chunk looks, danger sd "
-                    + String.format("%.2f", sd(danger[k])) + ", hilliness sd " + String.format("%.2f", sd(hills[k])));
+                    + String.format("%.2f", sd(danger[k])) + ", hilliness sd " + String.format("%.2f", sd(hills[k]))
+                    + ", curve error " + String.format("%.2f", curveErr[k]) + ", repeats " + String.format("%.2f", repeats[k]));
         }
         g.setFont(new Font("SansSerif", Font.PLAIN, 13));
         g.drawString(n + " levels each, no playtest. danger = enemies + pit columns, hilliness = how much the floor goes up and down",
