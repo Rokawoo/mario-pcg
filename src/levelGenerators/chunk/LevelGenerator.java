@@ -17,26 +17,20 @@ import engine.core.MarioResult;
 import engine.core.MarioTimer;
 import engine.helper.GameStatus;
 
-// chunk level generator
-// 1. load hand made chunks, read their edges
-// 2. place them left to right, difficulty goes easy -> hard, every 3rd one is a rest
-// 3. only place a chunk if mario can get from the last chunk onto it (fit rule)
-// 4. our p3 behavior tree agent plays the level, if it cant finish we build a new one
+// chunk generator: snap chunks that fit, ramp difficulty, playtest
 public class LevelGenerator implements MarioLevelGenerator {
     int chunkWidth = 8;
     int chunkHeight = 16;
 
-    // fit rule numbers, we measured mario jumps ~4 tiles up and ~5 tiles walking
-    // so we stay under that: index = how many tiles up the next chunk is
+    // from measured jumps, index = climb
     int maxClimb = 3;
     int[] maxGap = {4, 4, 3, 2};
 
-    // playtest settings
     int maxTries = 10;
-    int testTime = 40; // seconds of game time
+    int testTime = 40; // secs
     String testerTree = "tester_bt.xml";
 
-    // switch off to compare in Evaluate.java
+    // off = for Evaluate
     public boolean useFitRule = true;
     public boolean usePlaytest = true;
     public boolean printTries = true;
@@ -50,7 +44,7 @@ public class LevelGenerator implements MarioLevelGenerator {
 
     Random random;
 
-    // what the last level was made of, for the log + pictures
+    // for log + pictures
     public ArrayList<Chunk> placed = new ArrayList<Chunk>();
     public ArrayList<Integer> placedX = new ArrayList<Integer>();
     public int tries = 0;
@@ -65,8 +59,6 @@ public class LevelGenerator implements MarioLevelGenerator {
         loadAllChunks();
     }
 
-    // ---------- loading ----------
-
     void loadAllChunks() {
         startChunks = loadFolder("chunks/start", "start");
         endChunks = loadFolder("chunks/end", "end");
@@ -75,7 +67,7 @@ public class LevelGenerator implements MarioLevelGenerator {
             middleChunks.put(tier, loadFolder("chunks/middle/" + tier, tier));
         }
 
-        // plain ground, used when nothing else fits
+        // fallback
         String[] rows = new String[chunkHeight];
         for (int y = 0; y < chunkHeight; y++) {
             rows[y] = y >= 14 ? "XXXXXXXX" : "--------";
@@ -94,7 +86,7 @@ public class LevelGenerator implements MarioLevelGenerator {
             System.out.println("Could not find folder: " + folderName);
             return chunks;
         }
-        // sort so a seed gives the same level on every computer
+        // sorted = same level on every pc
         Arrays.sort(files);
 
         for (int i = 0; i < files.length; i++) {
@@ -107,13 +99,13 @@ public class LevelGenerator implements MarioLevelGenerator {
                 String line = reader.readLine();
                 while (line != null) {
                     if (line.trim().length() > 0) {
-                        lines.add(line.trim()); // also gets rid of \r
+                        lines.add(line.trim());
                     }
                     line = reader.readLine();
                 }
                 reader.close();
 
-                // skip broken chunks instead of crashing later
+                // skip broken ones
                 boolean wrongSize = lines.size() != chunkHeight;
                 for (String row : lines) {
                     if (row.length() != chunkWidth) {
@@ -143,26 +135,23 @@ public class LevelGenerator implements MarioLevelGenerator {
         return chunks;
     }
 
-    // ---------- placing ----------
-
-    // can mario get from the end of chunk a onto chunk b
+    // can mario get from a onto b
     public boolean fits(Chunk a, Chunk b) {
-        int climb = a.outY - b.inY; // rows count down so + means b is higher
+        int climb = a.outY - b.inY; // + = b higher
         int gap = a.trail + b.lead;
         if (climb > maxClimb) {
             return false;
         }
-        // going down is fine, treat it like flat
+        // down = flat
         return gap <= maxGap[Math.max(0, climb)];
     }
 
-    // which folder slot i pulls from, n = number of slots
+    // which folder for slot i
     String slotType(int i, int n) {
         if (i % 3 == 2) {
             return "rest";
         }
-        // difficulty climbs from 0 (easy) to 2 (hard)
-        // in between we roll, ex 0.7 = 70% medium 30% easy
+        // 0 easy -> 2 hard, roll in between
         double d = n > 1 ? 2.0 * i / (n - 1) : 0;
         int tier = (int) d;
         if (random.nextDouble() < d - tier) {
@@ -182,14 +171,14 @@ public class LevelGenerator implements MarioLevelGenerator {
             }
             options.add(c);
         }
-        // nothing lines up, plain ground always fits
+        // nothing fits, flat
         if (options.isEmpty()) {
             return flat;
         }
         return options.get(random.nextInt(options.size()));
     }
 
-    // no repeats in the last 2 chunks
+    // no repeats in last 2
     boolean usedRecently(Chunk c) {
         int n = placed.size();
         for (int i = Math.max(0, n - 2); i < n; i++) {
@@ -216,7 +205,6 @@ public class LevelGenerator implements MarioLevelGenerator {
         return list.get(random.nextInt(list.size()));
     }
 
-    // one full level, no playtest
     String buildLevel(MarioLevelModel model) {
         model.clearMap();
         placed.clear();
@@ -225,12 +213,10 @@ public class LevelGenerator implements MarioLevelGenerator {
         Chunk end = randomChunk(endChunks);
         int endX = model.getWidth() - end.width;
 
-        // start chunk has mario in it
         Chunk prev = randomChunk(startChunks);
         placeChunk(model, prev, 0);
         int x = prev.width;
 
-        // middle chunks
         int slots = (endX - x) / chunkWidth;
         for (int i = 0; i < slots; i++) {
             Chunk next = pickChunk(slotType(i, slots), prev);
@@ -239,7 +225,7 @@ public class LevelGenerator implements MarioLevelGenerator {
             prev = next;
         }
 
-        // flat ground for the leftover space, then the flag
+        // fill + flag
         while (x < endX) {
             model.setBlock(x, 14, 'X');
             model.setBlock(x, 15, 'X');
@@ -250,9 +236,7 @@ public class LevelGenerator implements MarioLevelGenerator {
         return model.getMap();
     }
 
-    // ---------- playtest ----------
-
-    // small mario, our p3 agent with the tester tree, did it reach the flag
+    // did our agent reach the flag
     public boolean playtest(String level) {
         MarioGame game = new MarioGame();
         MarioResult result = game.runGame(new agents.behaviorTree.Agent(testerTree), level, testTime, 0);
@@ -281,7 +265,7 @@ public class LevelGenerator implements MarioLevelGenerator {
         return level;
     }
 
-    // every chunk we loaded, for Evaluate + DrawLevels
+    // for Evaluate + DrawLevels
     public ArrayList<Chunk> allChunks() {
         ArrayList<Chunk> all = new ArrayList<Chunk>();
         all.addAll(startChunks);
@@ -293,7 +277,7 @@ public class LevelGenerator implements MarioLevelGenerator {
         return all;
     }
 
-    // chunk names of the last level, for the log
+    // for the log
     public String describe() {
         String s = "";
         for (Chunk c : placed) {

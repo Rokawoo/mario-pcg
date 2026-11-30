@@ -1,7 +1,5 @@
 #!/bin/sh
-# same as run.ps1 but for mac / linux
-#   ./run.sh GenerateLevel 42
-#   ./run.sh Evaluate compare 100
+# mac / linux run.ps1
 cd "$(dirname "$0")" || exit 1
 mkdir -p bin
 find src -name '*.java' > bin/sources.txt

@@ -4,11 +4,9 @@ import engine.core.MarioLevelModel;
 import engine.core.MarioTimer;
 import levelGenerators.chunk.LevelGenerator;
 
-// makes the levels we hand in: seed 1..25 -> levels/<team>/lvl-<seed>.txt
-// same seed = same level, so anyone can rebuild them
-// levels run in parallel (the bt playtester plays the same way every time so thats safe)
+// hand in levels, seeds 1..25, parallel is fine (bt is deterministic)
 public class GenerateLevels {
-    // TODO swap in our team name, assignment wants levels/<team name>/
+    // TODO team name
     static String folder = "levels/chunk";
     static int count = 25;
 
@@ -31,7 +29,6 @@ public class GenerateLevels {
             System.out.println("done lvl-" + seed + " (" + generator.tries + " tries, " + secs + "s)");
         });
 
-        // log in seed order
         String text = "";
         for (int seed = 1; seed <= count; seed++) {
             text += log[seed] + "\n";

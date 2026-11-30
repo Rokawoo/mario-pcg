@@ -31,7 +31,7 @@ public class PlayLevel {
         return content;
     }
 
-    // java PlayLevel [level file], you play it: arrows move, s jump, a run
+    // java PlayLevel [file], arrows + s jump + a run
     public static void main(String[] args) {
         String file = args.length > 0 ? args[0] : "./levels/chunk/lvl-1.txt";
         MarioGame game = new MarioGame();

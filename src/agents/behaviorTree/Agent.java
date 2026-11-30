@@ -34,7 +34,7 @@ public class Agent implements MarioAgent {
     private Scout scout;
     private Planner planner;
 
-    // p4: which tree to load, the level generator passes tester_bt.xml
+    // p4: tree file
     private String treeFile = TREE_FILE;
 
     public Agent() {
