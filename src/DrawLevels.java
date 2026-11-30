@@ -528,7 +528,7 @@ public class DrawLevels {
         }
         img = new BufferedImage(768, 720, BufferedImage.TYPE_INT_RGB);
         g = gameGraphics(img);
-        TextView.drawWorld(g, world, render, "1-1 TEXT");
+        TextView.drawWorld(g, world, render, "1-1 Skill Benchmark");
         g.dispose();
         save(img, "docs/img/text_level.png");
     }
