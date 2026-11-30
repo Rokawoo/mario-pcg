@@ -90,7 +90,7 @@ why not a*? it thinks on wall clock time. busy pc = worse play. we saw it flip 5
 
 ## bonus: text to mario
 
-`.un.ps1 TextToMario`. build level 1 by clicking chunks, only ones that fit show up. play it as raw text. hit the flag, it glitches into the real game. level 2 keeps going.
+`.\run.ps1 TextToMario`. build level 1 by clicking chunks, only ones that fit show up. play it as raw text. hit the flag, it glitches into the real game. level 2 keeps going.
 
 - `TextToMario bt` = our agent plays, you still pick.
 - arrows, s jump, a run. 1 2 3 or click to pick, R new options, BKSP undo, ESC quit.
