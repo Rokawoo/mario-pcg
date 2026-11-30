@@ -4,6 +4,7 @@ import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.GraphicsConfiguration;
 import java.awt.Image;
+import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -11,12 +12,19 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Random;
 
 import javax.imageio.ImageIO;
 
+import engine.core.MarioAgent;
+import engine.core.MarioForwardModel;
+import engine.core.MarioGame;
 import engine.core.MarioLevel;
 import engine.core.MarioLevelModel;
+import engine.core.MarioRender;
 import engine.core.MarioTimer;
+import engine.core.MarioWorld;
+import engine.helper.GameStatus;
 import engine.helper.Assets;
 import engine.helper.SpriteType;
 import levelGenerators.chunk.Chunk;
@@ -52,6 +60,7 @@ public class DrawLevels {
         drawRamp(16);
         drawHillClimb(7);
         drawExpressiveRange(1000);
+        drawTextMode(gc, 12);
         System.out.println("pictures saved to docs/img");
     }
 
@@ -486,6 +495,50 @@ public class DrawLevels {
         int gr = (int) (a.getGreen() + (b.getGreen() - a.getGreen()) * t);
         int bl = (int) (a.getBlue() + (b.getBlue() - a.getBlue()) * t);
         return new Color(r, gr, bl);
+    }
+
+    // text mode pictures: the level 1 builder + level 1 as text, same drawing code as the game
+    static void drawTextMode(GraphicsConfiguration gc, int seed) throws Exception {
+        MarioRender render = new MarioRender(1);
+
+        // builder, 3 picks in, mouse on the middle card
+        ChunkPicker picker = new ChunkPicker(new LevelGenerator(seed), new Random(seed), 6, false);
+        for (int i = 0; i < 3; i++) {
+            picker.pick(0);
+        }
+        BufferedImage img = new BufferedImage(768, 720, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = gameGraphics(img);
+        Point p = picker.cardCenter(1);
+        picker.draw(g, render, p.x, p.y);
+        g.dispose();
+        save(img, "docs/img/builder.png");
+
+        // level 1 as text, our agent plays into the middle of it
+        picker = new ChunkPicker(new LevelGenerator(seed), new Random(seed), 6, true);
+        while (!picker.done()) {
+            picker.pick(picker.autoChoice());
+        }
+        TextToMario.gc = gc;
+        int flagX = picker.checkpointX();
+        MarioWorld world = TextToMario.makeWorld(TextToMario.joinLevels(picker.levelText(), TextToMario.ground(16)), flagX);
+        MarioAgent agent = new agents.behaviorTree.Agent("tester_bt.xml");
+        agent.initialize(new MarioForwardModel(world.clone()), new MarioTimer(MarioGame.maxTime));
+        while (world.gameStatus == GameStatus.RUNNING && world.mario.x < 36 * 16) {
+            world.update(agent.getActions(new MarioForwardModel(world.clone()), new MarioTimer(MarioGame.maxTime)));
+        }
+        img = new BufferedImage(768, 720, BufferedImage.TYPE_INT_RGB);
+        g = gameGraphics(img);
+        TextView.drawWorld(g, world, render, "1-1 TEXT");
+        g.dispose();
+        save(img, "docs/img/text_level.png");
+    }
+
+    // game pixels (256x240) drawn 3x
+    static Graphics2D gameGraphics(BufferedImage img) {
+        Graphics2D g = img.createGraphics();
+        g.scale(3, 3);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        return g;
     }
 
     static BufferedImage drawLevel(String text) {
