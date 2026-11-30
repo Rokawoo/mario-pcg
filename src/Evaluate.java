@@ -12,11 +12,8 @@ import engine.helper.GameStatus;
 import levelGenerators.chunk.Chunk;
 import levelGenerators.chunk.LevelGenerator;
 
-// our experiments for the writeup
-//   java Evaluate chunks        every chunk played alone + checked against our chunk rules
-//   java Evaluate compare 100   100 seeds, with and without the fit rule / playtest
-// the bt agent always plays the same way so we run those in parallel
-// a* thinks for 40ms of real time a frame, so it runs one at a time (close other stuff!)
+// experiments: java Evaluate chunks / compare 100
+// a* uses the wall clock so it runs one at a time
 public class Evaluate {
     static int levelWidth = 150;
     static int firstSeed = 1000;
@@ -30,8 +27,6 @@ public class Evaluate {
             compare(n);
         }
     }
-
-    // ---------- agents ----------
 
     static MarioResult play(String agentName, String level) {
         MarioAgent agent;
@@ -52,9 +47,7 @@ public class Evaluate {
         return events.get(events.size() - 1).getMarioX();
     }
 
-    // ---------- every chunk alone ----------
-
-    // run up at the chunk's entry height, the chunk, then ground at its exit height + flag
+    // run up + chunk + landing + flag
     static String chunkTestLevel(Chunk c) {
         int pad = 12;
         int w = pad + c.width + pad;
@@ -120,8 +113,6 @@ public class Evaluate {
         }
     }
 
-    // ---------- with / without the fit rule and playtest ----------
-
     @SuppressWarnings("unchecked")
     static void compare(int n) {
         String[] configs = {"random stitching (no fit rule)", "fit rule", "fit rule + playtest"};
@@ -130,9 +121,8 @@ public class Evaluate {
         boolean[][] aWin = new boolean[3][n];
         int[][] tries = new int[3][n];
         long[][] millis = new long[3][n];
-        // seams where mario would have to climb 4+ tiles or jump a big pit
+        // seams the fit rule would reject
         int[][] unfair = new int[3][n];
-        // keep the placed chunks of the playtest config for the variety numbers
         ArrayList<Chunk>[] placed = new ArrayList[n];
         ArrayList<Integer>[] placedX = new ArrayList[n];
         ArrayList<String> failures = new ArrayList<String>();
@@ -155,7 +145,7 @@ public class Evaluate {
                     }
                 }
 
-                // playtest config already ran the bt agent, it plays the same every time
+                // already playtested, bt is deterministic
                 if (config == 2) {
                     btWin[config][i] = g.passed;
                     placed[i] = new ArrayList<Chunk>(g.placed);
@@ -166,7 +156,7 @@ public class Evaluate {
             });
         }
 
-        // a* last, one at a time, nothing else running
+        // a* alone, one at a time
         for (int k = 0; k < 3; k++) {
             System.out.println("a* playing: " + configs[k]);
             for (int i = 0; i < n; i++) {
@@ -180,7 +170,6 @@ public class Evaluate {
             }
         }
 
-        // results table
         System.out.println();
         System.out.println("| version | bt agent wins | a* wins | unfair seams per level | avg tries | avg time per level |");
         System.out.println("|---|---|---|---|---|---|");
@@ -190,7 +179,6 @@ public class Evaluate {
                     + " | " + String.format("%.2f", avg(tries[k])) + " | " + String.format("%.1f s", avg(millis[k]) / 1000) + " |");
         }
 
-        // variety + difficulty ramp of the playtest version
         HashSet<String> uniqueLevels = new HashSet<String>();
         HashSet<String> usedChunks = new HashSet<String>();
         int fallbacks = 0;
@@ -242,7 +230,7 @@ public class Evaluate {
         return name;
     }
 
-    // enemies + columns with no floor, split into thirds of the level
+    // enemies + pits per third
     static void countThirds(String level, double[] enemies, double[] pits) {
         String[] rows = level.split("\n");
         int w = rows[0].length();

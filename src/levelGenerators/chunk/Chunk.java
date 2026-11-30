@@ -1,15 +1,13 @@
 package levelGenerators.chunk;
 
-// one piece of level loaded from a chunk txt file
-// on load it reads its left + right edge so we know what can go next to it
+// one 8x16 chunk + its edges
 public class Chunk {
     public String name;
-    public String type; // start, end, easy, medium, hard, rest
+    public String type;
     public String[] rows;
     public int width;
 
-    // floor row at each edge (rows count down, 14 = normal ground)
-    // + how many empty pit columns come before / after that floor
+    // floor row + pit columns on each edge
     public int inY, lead;
     public int outY, trail;
 
@@ -21,7 +19,7 @@ public class Chunk {
         readEdges();
     }
 
-    // tiles mario can stand on, % platforms count
+    // can mario stand on it
     public static boolean isSolid(char c) {
         return "X#%SCULQ!?@DtT<>[]*Bb".indexOf(c) >= 0;
     }
@@ -30,7 +28,7 @@ public class Chunk {
         return "gGkKrRyYE".indexOf(c) >= 0;
     }
 
-    // lowest spot mario can stand in column x, -1 = pit
+    // lowest floor in column x, -1 = pit
     public int floorAt(int x) {
         for (int y = rows.length - 1; y > 0; y--) {
             if (isSolid(rows[y].charAt(x)) && !isSolid(rows[y - 1].charAt(x))) {
@@ -69,7 +67,7 @@ public class Chunk {
         return count;
     }
 
-    // our chunk rules, returns whats wrong or "" if its fine
+    // whats wrong, "" = fine
     public String problems() {
         String p = "";
         if (rows.length != 16) {

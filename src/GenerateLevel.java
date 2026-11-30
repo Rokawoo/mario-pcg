@@ -23,7 +23,7 @@ public class GenerateLevel {
         System.out.println("****************************************************************");
     }
 
-    // java GenerateLevel [seed], no seed = random one
+    // java GenerateLevel [seed]
     public static void main(String[] args) {
         long seed = args.length > 0 ? Long.parseLong(args[0]) : new Random().nextInt(100000);
         System.out.println("seed " + seed + ", building + playtesting (takes a few secs)");
@@ -38,7 +38,7 @@ public class GenerateLevel {
         System.out.println("saved " + file);
 
         MarioGame game = new MarioGame();
-        // play it yourself instead:
+        // play it yourself:
         // printResults(game.playGame(level, 200, 0));
         printResults(game.runGame(new agents.behaviorTree.Agent("tester_bt.xml"), level, 40, 0, true));
     }

@@ -21,11 +21,9 @@ import engine.helper.SpriteType;
 import levelGenerators.chunk.Chunk;
 import levelGenerators.chunk.LevelGenerator;
 
-// pictures for the readme + slides, drawn with the games own sprites
-//   java DrawLevels                     all pictures into docs/img
-//   java DrawLevels lvl.txt out.png     just draw one level file
+// readme pictures: java DrawLevels [lvl.txt out.png]
 public class DrawLevels {
-    static int T = 16; // tile size in pixels
+    static int T = 16; // px
     static String handInFolder = GenerateLevels.folder;
 
     static Color easyColor = new Color(60, 190, 70);
@@ -35,7 +33,7 @@ public class DrawLevels {
     static Color otherColor = new Color(130, 130, 130);
 
     public static void main(String[] args) throws Exception {
-        // a BufferedImage config lets us load the sprites without opening the game window
+        // no window needed
         GraphicsConfiguration gc = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics().getDeviceConfiguration();
         Assets.init(gc);
 
@@ -54,15 +52,12 @@ public class DrawLevels {
         System.out.println("pictures saved to docs/img");
     }
 
-    // ---------- drawing a level ----------
-
     static BufferedImage drawLevel(String text) {
         MarioLevel level = new MarioLevel(text, false);
         BufferedImage img = new BufferedImage(level.tileWidth * T, level.tileHeight * T, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         drawTiles(g, level);
 
-        // mario + flag
         g.drawImage(Assets.smallMario[0][0], level.marioTileX * T, level.marioTileY * T, null);
         g.drawImage(tile(41), level.exitTileX * T - 8, Math.max(1, level.exitTileY - 11) * T + 16, null);
         g.dispose();
@@ -70,13 +65,12 @@ public class DrawLevels {
     }
 
     static void drawTiles(Graphics2D g, MarioLevel level) {
-        // sky
         for (int x = 0; x < level.tileWidth; x++) {
             for (int y = 0; y < level.tileHeight; y++) {
                 g.drawImage(tile(42), x * T, y * T, null);
             }
         }
-        // piranha plants first so the pipe covers their bottom
+        // plants behind pipes
         for (int x = 0; x < level.tileWidth; x++) {
             for (int y = 0; y < level.tileHeight; y++) {
                 if (level.getSpriteType(x, y) == SpriteType.ENEMY_FLOWER) {
@@ -102,7 +96,7 @@ public class DrawLevels {
         }
     }
 
-    // same spots the game uses, px py = enemy feet
+    // games spawn offsets
     static void drawEnemy(Graphics2D g, SpriteType type, int px, int py) {
         boolean winged = type.getValue() % 2 == 1;
         boolean koopa = type == SpriteType.RED_KOOPA || type == SpriteType.RED_KOOPA_WINGED
@@ -126,7 +120,7 @@ public class DrawLevels {
         return Assets.enemies[index % 8][index / 8];
     }
 
-    // a chunk alone, mario + flag go in an extra column we cut off
+    // mario + flag go in a cut off column
     static BufferedImage drawChunk(Chunk c) {
         String text = "";
         for (int y = 0; y < c.rows.length; y++) {
@@ -137,7 +131,6 @@ public class DrawLevels {
         BufferedImage img = new BufferedImage(c.width * T, c.rows.length * T, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         drawTiles(g, level);
-        // start + end chunks still get their mario / flag
         for (int y = 0; y < c.rows.length; y++) {
             int x = c.rows[y].indexOf('M');
             if (x >= 0) {
@@ -154,9 +147,6 @@ public class DrawLevels {
         return img;
     }
 
-    // ---------- the pictures ----------
-
-    // every level we hand in
     static void drawHandIn() throws Exception {
         File[] files = new File(handInFolder).listFiles();
         if (files == null) {
@@ -170,7 +160,7 @@ public class DrawLevels {
         }
     }
 
-    // all chunks, one row per folder, green = where you come in, red = where you leave
+    // chunk sheet
     static void drawChunkSheet() throws Exception {
         ArrayList<Chunk> all = new LevelGenerator(0).allChunks();
         String[] types = {"start", "rest", "easy", "medium", "hard", "end"};
@@ -178,7 +168,6 @@ public class DrawLevels {
         int cellW = 8 * T + 24;
         int cellH = 16 * T + 34;
 
-        // count rows first
         int rows = 0;
         for (String type : types) {
             rows += (countType(all, type) + perRow - 1) / perRow;
@@ -218,10 +207,9 @@ public class DrawLevels {
         save(img, "docs/img/chunks.png");
     }
 
-    // little arrows on the chunk edges at the floor rows we read
+    // edge arrows
     static void drawEdgeMarks(Graphics2D g, Chunk c, int x, int y, int scale) {
         int t = T * scale;
-        // pit columns at the edges
         g.setColor(new Color(255, 0, 0, 60));
         g.fillRect(x, y, c.lead * t, 16 * t);
         g.fillRect(x + (c.width - c.trail) * t, y, c.trail * t, 16 * t);
@@ -231,7 +219,7 @@ public class DrawLevels {
         }
     }
 
-    // one level with a colored band for every chunk
+    // level split into chunks
     static void drawAssembly(int seed) throws Exception {
         LevelGenerator generator = new LevelGenerator(seed);
         generator.usePlaytest = false;
@@ -259,7 +247,7 @@ public class DrawLevels {
             g.drawString(c.name.replace(" (fallback)", "*"), x + 4, 34);
         }
 
-        // leftover flat ground between the last chunk and the end chunk
+        // fill
         int last = generator.placed.size() - 2;
         int fillX = (generator.placedX.get(last) + generator.placed.get(last).width) * T;
         int endX = generator.placedX.get(last + 1) * T;
@@ -274,7 +262,7 @@ public class DrawLevels {
         save(img, "docs/img/assembly.png");
     }
 
-    // the seam that broke the old generator next to one the fit rule allows
+    // bad seam vs good seam
     static void drawFitRule() throws Exception {
         LevelGenerator generator = new LevelGenerator(0);
         Chunk flat = find(generator, "rest", "flat");
@@ -301,7 +289,6 @@ public class DrawLevels {
         g.drawImage(drawChunk(a), 20, top, 8 * t, 16 * t, null);
         g.drawImage(drawChunk(b), 20 + 8 * t, top, 8 * t, 16 * t, null);
 
-        // seam + the climb between the two floors
         int seamX = 20 + 8 * t;
         g.setColor(Color.WHITE);
         g.setStroke(new BasicStroke(3));
@@ -323,7 +310,7 @@ public class DrawLevels {
         return img;
     }
 
-    // how one chunk's edges get read, zoomed in
+    // edge reading, zoomed in
     static void drawEdges() throws Exception {
         Chunk c = find(new LevelGenerator(0), "medium", "mushroom_mid");
         int scale = 3;
@@ -354,7 +341,7 @@ public class DrawLevels {
         save(img, "docs/img/edges.png");
     }
 
-    // chance of each folder per slot, same math as slotType in the generator
+    // same math as slotType
     static void drawRamp(int n) throws Exception {
         int barW = 50;
         int h = 260;
@@ -397,8 +384,6 @@ public class DrawLevels {
         g.dispose();
         save(img, "docs/img/ramp.png");
     }
-
-    // ---------- small helpers ----------
 
     static Graphics2D start(BufferedImage img, Color background) {
         Graphics2D g = img.createGraphics();

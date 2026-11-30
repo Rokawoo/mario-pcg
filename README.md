@@ -1,212 +1,132 @@
-# Mario levels from chunks (CS 387 project 4)
+# mario levels from chunks
 
-We hand drew small 8x16 pieces of level ("chunks") and wrote a generator that stitches them into full 150 tile Super Mario levels. It only places a chunk if Mario can actually get onto it from the last one, it makes the level harder from left to right with a breather every few chunks, and then our behavior tree agent from project 3 plays the level. If the agent can't finish it, we build a new one.
+cs 387, project 4.
 
-![a level from our generator](docs/img/levels/lvl-2.png)
+we drew little 8x16 level pieces. the generator snaps them together. only where mario can make the jump. easy to hard. our p3 agent playtests every level.
 
-**PCG method:** constructive, tile based generation with constraints (the "simple tiling algorithm" and Spelunky rooms from the PCG I slides) plus a simple pacing rule, followed by **generate and test** with an agent playthrough (PCG II, simulation based evaluation). So constructive generation + a playability test.
+![a level](docs/img/levels/lvl-2.png)
 
-## How it works
+**method:** constructive tiling with constraints (pcg I slides, spelunky) + generate and test with an agent (pcg II).
+
+## how it works
 
 ```mermaid
 flowchart TD
-    A["load the chunk files<br/>start / rest / easy / medium / hard / end"] --> B["read every chunk's edges<br/>floor row + pit columns on each side"]
-    B --> C["place a random start chunk"]
-    C --> D["next slot: every 3rd one is rest,<br/>the others go easy to hard as we move right"]
-    D --> E["chunks from that folder that pass the fit rule<br/>and weren't used in the last 2 slots"]
-    E -- "none" --> F["plain flat ground"]
-    E -- "some" --> G["pick one at random, place it"]
+    A["load chunks"] --> B["read each chunk's edges"]
+    B --> C["start chunk"]
+    C --> D["next slot: rest every 3rd,<br/>else easy to hard"]
+    D --> E["chunks that fit the last one"]
+    E -- "none" --> F["flat ground"]
+    E -- "some" --> G["place a random one"]
     F --> G
-    G -- "room for more" --> D
-    G -- "level is full" --> H["flat fill + a random end chunk with the flag"]
-    H --> I{"behavior tree agent plays it<br/>small mario, 40 secs"}
-    I -- "reached the flag" --> J["done, save the level"]
-    I -- "didn't" --> K["build a whole new level<br/>(up to 10 tries)"]
+    G -- "more room" --> D
+    G -- "full" --> H["fill + end chunk"]
+    H --> I{"our agent plays it"}
+    I -- "wins" --> J["save"]
+    I -- "loses" --> K["new level, max 10 tries"]
     K --> C
 ```
 
-All of this is in [`src/levelGenerators/chunk/LevelGenerator.java`](src/levelGenerators/chunk/LevelGenerator.java) and [`Chunk.java`](src/levelGenerators/chunk/Chunk.java).
+code: [`LevelGenerator.java`](src/levelGenerators/chunk/LevelGenerator.java), [`Chunk.java`](src/levelGenerators/chunk/Chunk.java)
 
-### 1. The chunks
+**1. chunks.** txt files in `chunks/`. folder = difficulty: `start`, `middle/rest|easy|medium|hard`, `end`. 50 total.
 
-Every chunk is a txt file, 8 tiles wide and 16 tall, using the normal level symbols (`levels/README.md` has the list). The folder a chunk is in is its difficulty.
+![chunks](docs/img/chunks.png)
 
-| folder | what's in it | chunks |
-|---|---|---|
-| `chunks/start` | mario + something to stand on | 3 |
-| `chunks/middle/rest` | no enemies: coins, ? blocks, power ups | 8 |
-| `chunks/middle/easy` | 1-2 enemies or a small gap / pipe | 8 |
-| `chunks/middle/medium` | enemy groups, gap of 4, stairs, mushroom platforms | 18 |
-| `chunks/middle/hard` | spikies, piranha plant, bullet bill, winged enemies, high platforms | 10 |
-| `chunks/end` | the flag | 3 |
+rules:
+- edge pits max 2 wide
+- no enemies in the 2 edge columns
+- every chunk beatable alone (`Evaluate chunks`, all 44 pass)
 
-![every chunk](docs/img/chunks.png)
+**2. edges.** each column, scan up for the first tile mario can stand on. none = pit. keep floor row + pit count for both edges. no hand labels.
 
-Shaded columns are pits at a chunk's edge, the green arrow is where Mario comes in and the red one where he leaves.
+![edges](docs/img/edges.png)
 
-Rules we drew the chunks by (the generator prints a warning if a chunk breaks one):
-- a pit at the left or right edge is at most 2 wide, so two chunks side by side can't make a giant pit
-- no enemies in the first or last 2 columns, so you never land on one right at a seam
-- every chunk has to be beatable on its own: `Evaluate chunks` plays each one alone with both agents (all 44 pass)
+**3. fit rule.** chunk B goes after A only if mario can get on it.
 
-### 2. Reading the edges
-
-When a chunk loads, `Chunk.java` scans every column from the bottom up for the first tile Mario can stand on (ground, blocks, pipes, mushroom platforms...). A column with nothing is a pit. From that it keeps 4 numbers: the floor row at the left edge plus how many pit columns come before it, and the same for the right edge. So nobody labels chunks by hand, we just draw them.
-
-![how the edges are read](docs/img/edges.png)
-
-### 3. The fit rule
-
-Chunk B can only go after chunk A if Mario can get from A's right edge onto B's left edge:
-- **climb** = how many tiles higher B's floor is than A's (going down is always fine)
-- **pit** = A's pit columns on the right + B's pit columns on the left
-
-| climb | biggest pit allowed |
+| climb | max pit |
 |---|---|
-| going down or flat | 4 |
-| 1 | 4 |
+| 0-1 (or down) | 4 |
 | 2 | 3 |
 | 3 | 2 |
-| 4 or more | never |
+| 4+ | no |
 
-We got these numbers by measuring Mario in the engine: a jump goes about 4.2 tiles up, and about 5.4 tiles forward when walking (10.9 at a full run). The A* agent can clear a lot more than this with a perfect run up but a person can't, so we stayed under the walking jump.
+why: mario jumps ~4.2 tiles up, ~5.4 forward walking. we stay under.
 
-![the fit rule](docs/img/fit_rule.png)
+![fit rule](docs/img/fit_rule.png)
 
-This is what broke our first version. It picked chunks completely at random, so a ground chunk could be followed by `mushroom_high`, whose only floor is 6 tiles up. Mario can't jump that high and falls through the empty space under the platform. On 200 test levels the A* agent beat only 163, and all 37 losses were falls at seams like that (24 of them right after that one chunk, back then called `mushroom_koopa_mid`). We measured that with a quick test harness before we wrote `Evaluate.java`.
+our first version picked at random. a* beat 163/200. every loss = a fall at a bad seam.
 
-### 4. Pacing: easy to hard, with rests
+**4. pacing.** 16 middle slots. every 3rd = rest. the others go easy -> hard, dice roll in between.
 
-A 150 tile level has room for 16 middle chunks. Every 3rd one comes from `rest`. For the others, difficulty goes from 0 (easy) to 2 (hard) across the level, and in between we roll for it, so 0.7 means 70% medium, 30% easy:
+![ramp](docs/img/ramp.png)
 
-```java
-double d = 2.0 * i / (n - 1);
-int tier = (int) d;
-if (random.nextDouble() < d - tier) {
-    tier++;
-}
-```
+**5. playtest.** our p3 behavior tree agent plays it as small mario, with a "just finish" tree ([`tester_bt.xml`](src/agents/behaviorTree/tester_bt.xml)). no flag = new level.
 
-![chance of each folder per slot](docs/img/ramp.png)
+why not a*? it thinks on wall clock time. busy pc = worse play. we saw it flip 5/24 results. ours plays the same every time. so seed = same level, always.
 
-### 5. Playtesting with our project 3 agent
+**all together** (seed 7):
 
-Once a level is built, the behavior tree agent we wrote for project 3 plays it as small Mario. We gave it a new tree, [`tester_bt.xml`](src/agents/behaviorTree/tester_bt.xml), that only survives, grabs power ups and runs for the flag (the project 3 tree farmed enemies and waited by the flag, not great for testing). If it doesn't reach the flag the generator throws the level away and builds a new one, up to 10 times.
+![assembly](docs/img/assembly.png)
 
-Why not just use the A* agent that comes with the framework? A* searches for 40 ms of real time every frame, so it plays worse when the computer is busy. When we ran it with other programs going, its result changed on 5 out of 24 levels. Our agent's planner does the same amount of work every frame, so it plays exactly the same every time. That matters because a seed has to always give the same level: if the tester's answer changed, so would the retry loop. We still use A* as a second opinion in the experiments.
+## setup
 
-### Putting it together
+- jdk 17+. nothing else.
+- run from the repo root.
+- windows: `.\run.ps1 <Program> [args]`
+- mac/linux: `./run.sh <Program> [args]`
 
-One level (seed 7, with the playtest off) with every chunk colored by its folder:
+## run
 
-![one level split into its chunks](docs/img/assembly.png)
-
-## Setup
-
-- Java JDK 17 or newer (we used Temurin 25). Nothing else to install.
-- Run everything from the repo root, the code looks for `chunks/` and `img/` there.
-- Windows: `.\run.ps1 <Program> [args]` compiles everything into `bin/` and runs it.
-- Mac / Linux: `./run.sh <Program> [args]`, same thing.
-- By hand (mac / linux shell):
-  ```
-  find src -name "*.java" > sources.txt
-  javac -d bin @sources.txt
-  cp src/agents/behaviorTree/*.xml bin/agents/behaviorTree/
-  java -cp bin GenerateLevel 42
-  ```
-
-## Running it
-
-| command | what it does |
+| command | does |
 |---|---|
-| `.\run.ps1 GenerateLevel 42` | builds the level for seed 42 (about 5-10 secs with the playtest), saves it to `levels/test/seed-42.txt`, then you watch our agent play it |
-| `.\run.ps1 GenerateLevel` | same with a random seed |
-| `.\run.ps1 GenerateLevels` | the 25 levels we hand in, seeds 1-25, into `levels/chunk/` + `log.txt` (about 30 secs, they run in parallel) |
-| `.\run.ps1 PlayLevel levels/chunk/lvl-3.txt` | play a level yourself: arrows move, S jumps, A runs |
-| `.\run.ps1 Evaluate chunks` | plays every chunk alone with both agents and checks the chunk rules |
-| `.\run.ps1 Evaluate compare 100` | the experiment below |
-| `.\run.ps1 DrawLevels` | redraws every picture in `docs/img` |
+| `GenerateLevel 42` | seed 42, ~6s, saves to `levels/test/`, watch it get played |
+| `GenerateLevels` | our 25 levels -> `levels/chunk/` |
+| `PlayLevel levels/chunk/lvl-3.txt` | you play. arrows, s jump, a run |
+| `Evaluate chunks` | every chunk alone, both agents |
+| `Evaluate compare 100` | the experiment below |
+| `DrawLevels` | redraws `docs/img` |
 
-From code, `new LevelGenerator(seed)` is a normal `MarioLevelGenerator`. Setting `useFitRule` or `usePlaytest` to false turns those parts off.
+## levels
 
-## Our levels
+`levels/chunk/lvl-1..25.txt`. seed = level number. `log.txt` = tries + chunks. rerun = same files. pictures in `docs/img/levels/`.
 
-[`levels/chunk/`](levels/chunk) has `lvl-1.txt` to `lvl-25.txt` (seed = level number) and `log.txt` with the tries and chunks of each one. Running `GenerateLevels` again makes the exact same files. Pictures of all 25 are in [`docs/img/levels/`](docs/img/levels).
+## experiments
 
-![level 7](docs/img/levels/lvl-7.png)
+`Evaluate compare 100`. seeds 1000-1099. small mario, 40s. close other stuff, a* runs alone. ~11 min.
 
-![level 13](docs/img/levels/lvl-13.png)
+| version | our agent | a* | unfair seams / level |
+|---|---|---|---|
+| random stitching | 100/100 | 99/100 | 1.53 |
+| fit rule | 100/100 | 99/100 | 0 |
+| fit rule + playtest | 100/100 | 99/100 | 0 |
 
-## Experiments
+unfair seam = climb 4+ or pit too big.
 
-`Evaluate compare 100` builds 100 levels (seeds 1000-1099) three ways and plays every one with both agents, as small Mario with 40 secs:
+- good chunks alone fixed most of it.
+- win rate hides the rest. agents skip bad seams with 8+ tile running jumps. people can't. fit rule = 0 of those.
+- playtest never had to retry. still, it's why we can say every level is beatable.
+- the a* loss is a* overshooting a jump (seed 1056). our agent clears it.
+- 100/100 unique levels. 43/44 chunks used. no fallbacks.
 
-1. **random stitching**: fit rule off, no playtest (still our new chunks and pacing)
-2. **fit rule**: no playtest
-3. **fit rule + playtest**: the real generator
-
-Close other programs while it runs, the A* part plays one level at a time on purpose (see above). It took about 11 min on our machine.
-
-| version | our agent wins | A* wins | unfair seams per level | avg tries | avg time per level |
-|---|---|---|---|---|---|
-| random stitching | 100/100 | 99/100 | 1.53 | 1.00 | 0.0 s |
-| fit rule | 100/100 | 99/100 | 0.00 | 1.00 | 0.0 s |
-| fit rule + playtest | 100/100 | 99/100 | 0.00 | 1.00 | 25.5 s* |
-
-\* 100 levels built at the same time. One level alone takes about 6 secs.
-
-"Unfair seams" are seams the fit rule would reject: a climb of 4+ tiles or too big a pit.
-
-What we take from it:
-- **The chunk rules fixed most of the old problems on their own.** With pits kept off the edges and every chunk tested alone, even random stitching was beatable by both agents. Our first version only got 163/200.
-- **Win rate doesn't show what the fit rule fixes.** Without it, a level has 1.5 seams on average where Mario has to climb 4-6 tiles. The agents still win because they skip the whole chunk with an 8+ tile running jump under the platform, which a person basically can't do. With the fit rule there are none.
-- **The playtest never had to retry here** (and none of our 25 hand in levels did either), but it's the reason we can say every level we hand in is beatable, not just probably beatable.
-- **The one A\* loss is an A\* mistake:** on seed 1056 it tries a long running jump past the brick step in `brick_step`, comes down just left of the mushroom platform, misses it and falls. Our agent beats that level.
-
-Variety and difficulty, from the same 100 levels with the real generator:
-- 100/100 levels are different
-- 43 of our 44 middle chunks got used at least once
-- the "nothing fits, use flat ground" fallback was never needed
-
-| part of the level | enemies | pit columns |
+| part | enemies | pit columns |
 |---|---|---|
 | first third | 2.7 | 3.7 |
-| middle third | 4.1 | 3.3 |
+| middle | 4.1 | 3.3 |
 | last third | 4.3 | 1.6 |
 
-Enemies go up across the level like we wanted. Pits go down at the end because most of our hard chunks are about enemies, not jumps.
+## learned
 
-## What we learned
+- bugs live at seams, not in chunks.
+- read edges from tiles, don't label.
+- agents out-jump people. "agent won" != fair.
+- generate and test needs a deterministic agent.
 
-- **Almost every bug was at a seam between chunks, not inside one.** Testing each chunk alone and making rules for the edges fixed most of them.
-- **Reading edges straight from the tiles beat labeling chunks.** Our first file names said low / mid / high, and a few were wrong.
-- **Agents are better at jumping than people.** "The agent beat it" doesn't mean it's fair, so the fit rule uses our walking jump, not what A* can do.
-- **Use a deterministic agent for generate and test.** With A*, the same seed could give a different level on a busier computer.
-- **Playtests catch what rules miss.** A* kept falling through a mushroom platform after a short hop in `mushroom_climb`, so we gave that chunk an extra step.
+next: hill climb chunk picks to hit a difficulty curve. more chunks.
 
-Limits: every level is 150 wide, the difficulty of a chunk is just which folder we put it in, and the playtest only uses small Mario. With more time we would hill climb over the chunk choices to match a target difficulty curve (search based PCG from the slides) and add more chunks.
+## third party
 
-## Project structure
-
-```
-chunks/                       our chunks: start, middle/{rest,easy,medium,hard}, end
-levels/chunk/                 the 25 levels we hand in + log.txt
-docs/img/                     pictures, made by DrawLevels
-docs/framework-README.md      the original Mario AI Framework readme
-src/levelGenerators/chunk/    Chunk.java + LevelGenerator.java, the generator
-src/agents/behaviorTree/      our project 3 agent + tester_bt.xml
-src/GenerateLevel.java        one level, then watch it get played
-src/GenerateLevels.java       the levels we hand in
-src/Evaluate.java             experiments
-src/DrawLevels.java           pictures
-src/PlayLevel.java            play a level yourself
-run.ps1, run.sh               build + run
-```
-
-## Third party code
-
-- **Mario AI Framework**: the engine (`src/engine`), sprites (`img/`), the sample agents and generators in `src/agents` and `src/levelGenerators` other than ours, and the example levels in `levels/`. Its readme with the full credits is now [`docs/framework-README.md`](docs/framework-README.md).
-- **The A\* agent** in `src/agents/robinBaumgarten`, which comes with the framework. We only use it as a second tester.
-- **Our behavior tree agent from project 3** (`src/agents/behaviorTree`). Changes for this project: a constructor that takes the tree file, the new `tester_bt.xml`, and the "tree loaded" message only prints in debug mode.
-- No other libraries, just the JDK (Java2D + ImageIO for the pictures, the built in XML parser for the behavior tree).
-- Some of our chunks started out in the first version of this repo. We moved them into the difficulty folders and fixed the ones that broke our rules.
+- mario ai framework: `src/engine`, `img/`, sample agents + generators, `levels/` examples. credits in [`docs/framework-README.md`](docs/framework-README.md).
+- a* agent in `src/agents/robinBaumgarten` (ships with the framework). second tester only.
+- our p3 behavior tree agent, `src/agents/behaviorTree`. added: tree file constructor, `tester_bt.xml`.
+- jdk only. no libraries.
