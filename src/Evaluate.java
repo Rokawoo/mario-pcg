@@ -97,25 +97,31 @@ public class Evaluate {
 
     @SuppressWarnings("unchecked")
     static void compare(int n) {
-        String[] configs = {"random stitching (no fit rule)", "fit rule", "fit rule + playtest"};
-        String[][] levels = new String[3][n];
-        boolean[][] btWin = new boolean[3][n];
-        boolean[][] aWin = new boolean[3][n];
-        int[][] tries = new int[3][n];
-        long[][] millis = new long[3][n];
+        String[] configs = {"random stitching (no fit rule)", "fit rule", "fit rule + playtest (hand-in)", "fit rule + hill climb + playtest (level 2)"};
+        int v = configs.length;
+        // stats + a* fails below are for the hand-in version
+        int handIn = 2;
+        String[][] levels = new String[v][n];
+        boolean[][] btWin = new boolean[v][n];
+        boolean[][] aWin = new boolean[v][n];
+        int[][] tries = new int[v][n];
+        long[][] millis = new long[v][n];
         // seams the fit rule would reject
-        int[][] unfair = new int[3][n];
+        int[][] unfair = new int[v][n];
+        double[][] curve = new double[v][n];
+        int[][] repeats = new int[v][n];
         ArrayList<Chunk>[] placed = new ArrayList[n];
         ArrayList<Integer>[] placedX = new ArrayList[n];
         ArrayList<String> failures = new ArrayList<String>();
 
-        for (int k = 0; k < 3; k++) {
+        for (int k = 0; k < v; k++) {
             final int config = k;
             System.out.println("generating + bt playing: " + configs[k]);
             IntStream.range(0, n).parallel().forEach(i -> {
                 LevelGenerator g = new LevelGenerator(firstSeed + i);
                 g.useFitRule = config > 0;
-                g.usePlaytest = config == 2;
+                g.useHillClimb = config == 3;
+                g.usePlaytest = config >= 2;
                 g.printTries = false;
                 long start = System.currentTimeMillis();
                 levels[config][i] = g.getGeneratedLevel(new MarioLevelModel(levelWidth, 16), new MarioTimer(5 * 60 * 60 * 1000));
@@ -127,24 +133,37 @@ public class Evaluate {
                     }
                 }
 
+                // how close to the target curve, how many chunks show up twice
+                ArrayList<Chunk> middle = new ArrayList<Chunk>(g.placed.subList(1, g.placed.size() - 1));
+                curve[config][i] = g.curveError(middle);
+                for (int a = 0; a < middle.size(); a++) {
+                    for (int b = 0; b < a; b++) {
+                        if (middle.get(a) == middle.get(b)) {
+                            repeats[config][i]++;
+                        }
+                    }
+                }
+
                 // already playtested, bt is deterministic
-                if (config == 2) {
+                if (config >= 2) {
                     btWin[config][i] = g.passed;
-                    placed[i] = new ArrayList<Chunk>(g.placed);
-                    placedX[i] = new ArrayList<Integer>(g.placedX);
                 } else {
                     btWin[config][i] = won(play("bt", levels[config][i]));
+                }
+                if (config == handIn) {
+                    placed[i] = new ArrayList<Chunk>(g.placed);
+                    placedX[i] = new ArrayList<Integer>(g.placedX);
                 }
             });
         }
 
         // a* alone, one at a time
-        for (int k = 0; k < 3; k++) {
+        for (int k = 0; k < v; k++) {
             System.out.println("a* playing: " + configs[k]);
             for (int i = 0; i < n; i++) {
                 MarioResult r = play("astar", levels[k][i]);
                 aWin[k][i] = won(r);
-                if (!aWin[k][i] && k == 2) {
+                if (!aWin[k][i] && k == handIn) {
                     int tile = (int) (lastX(r) / 16);
                     failures.add("seed " + (firstSeed + i) + " a* " + r.getGameStatus() + " at tile " + tile
                             + " in " + chunkAt(placed[i], placedX[i], tile));
@@ -153,11 +172,12 @@ public class Evaluate {
         }
 
         System.out.println();
-        System.out.println("| version | bt agent wins | a* wins | unfair seams per level | avg tries | avg time per level |");
-        System.out.println("|---|---|---|---|---|---|");
-        for (int k = 0; k < 3; k++) {
+        System.out.println("| version | bt agent wins | a* wins | unfair seams per level | curve error | repeated chunks | avg tries | avg time per level |");
+        System.out.println("|---|---|---|---|---|---|---|---|");
+        for (int k = 0; k < v; k++) {
             System.out.println("| " + configs[k] + " | " + count(btWin[k]) + "/" + n + " | " + count(aWin[k]) + "/" + n
-                    + " | " + String.format("%.2f", avg(unfair[k]))
+                    + " | " + String.format("%.2f", avg(unfair[k])) + " | " + String.format("%.2f", avg(curve[k]))
+                    + " | " + String.format("%.2f", avg(repeats[k]))
                     + " | " + String.format("%.2f", avg(tries[k])) + " | " + String.format("%.1f s", avg(millis[k]) / 1000) + " |");
         }
 
@@ -168,7 +188,7 @@ public class Evaluate {
         double[] enemies = new double[3];
         double[] pits = new double[3];
         for (int i = 0; i < n; i++) {
-            uniqueLevels.add(levels[2][i]);
+            uniqueLevels.add(levels[handIn][i]);
             for (Chunk c : placed[i]) {
                 if (c.name.startsWith("flat (fallback)")) {
                     fallbacks++;
@@ -176,7 +196,7 @@ public class Evaluate {
                     usedChunks.add(c.toString());
                 }
             }
-            countThirds(levels[2][i], enemies, pits);
+            countThirds(levels[handIn][i], enemies, pits);
         }
         for (Chunk c : new LevelGenerator(0).allChunks()) {
             if (!c.type.equals("start") && !c.type.equals("end")) {
@@ -196,7 +216,7 @@ public class Evaluate {
         }
 
         System.out.println();
-        System.out.println("a* fails on the playtest version:");
+        System.out.println("a* fails on the hand-in version:");
         for (String f : failures) {
             System.out.println("  " + f);
         }
@@ -274,6 +294,14 @@ public class Evaluate {
     static double avg(long[] a) {
         double s = 0;
         for (long v : a) {
+            s += v;
+        }
+        return s / a.length;
+    }
+
+    static double avg(double[] a) {
+        double s = 0;
+        for (double v : a) {
             s += v;
         }
         return s / a.length;

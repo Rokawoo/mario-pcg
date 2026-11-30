@@ -50,6 +50,7 @@ public class DrawLevels {
         drawFitRule();
         drawEdges();
         drawRamp(16);
+        drawHillClimb(7);
         drawExpressiveRange(1000);
         System.out.println("pictures saved to docs/img");
     }
@@ -289,18 +290,70 @@ public class DrawLevels {
         save(img, "docs/img/ramp.png");
     }
 
+    // one level before + after hill climbing, black ticks = target curve
+    static void drawHillClimb(int seed) throws Exception {
+        LevelGenerator generator = new LevelGenerator(seed);
+        generator.useHillClimb = true;
+        generator.usePlaytest = false;
+        generator.printTries = false;
+        generator.getGeneratedLevel(new MarioLevelModel(150, 16), new MarioTimer(0));
+        ArrayList<Chunk> before = generator.firstGuess;
+        ArrayList<Chunk> after = new ArrayList<Chunk>(generator.placed.subList(1, generator.placed.size() - 1));
+        int n = after.size();
+
+        int barW = 50;
+        int h = 240;
+        int left = 90;
+        int top = 50;
+        BufferedImage img = new BufferedImage(left + n * barW + 40, top + h + 80, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = start(img, Color.WHITE);
+        g.setFont(new Font("SansSerif", Font.PLAIN, 14));
+        String[] tierNames = {"rest", "easy", "medium", "hard"};
+        for (int t = 0; t < 4; t++) {
+            int y = top + h - t * h / 3;
+            g.setColor(new Color(225, 225, 225));
+            g.drawLine(left, y, left + n * barW, y);
+            g.setColor(Color.BLACK);
+            g.drawString(tierNames[t], 20, y + 5);
+        }
+
+        int half = (barW - 8) / 2;
+        for (int i = 0; i < n; i++) {
+            int x = left + i * barW;
+            // rest = 0, still show a sliver
+            int hb = Math.max(6, (int) (LevelGenerator.tier(before.get(i)) * h / 3));
+            int ha = Math.max(6, (int) (LevelGenerator.tier(after.get(i)) * h / 3));
+            bar(g, x, top + h - hb, half, hb, new Color(195, 195, 195));
+            bar(g, x + half + 2, top + h - ha, half, ha, typeColor(after.get(i).type));
+            int ty = top + h - (int) (generator.target(i, n) * h / 3);
+            g.setColor(Color.BLACK);
+            g.setStroke(new BasicStroke(3));
+            g.drawLine(x - 2, ty, x + barW - 6, ty);
+            g.drawString("" + i, x + 15, top + h + 20);
+        }
+
+        g.setFont(new Font("SansSerif", Font.BOLD, 16));
+        g.drawString("seed " + seed + ":  gray = dice guess,  color = after hill climbing,  black = target", left, 30);
+        g.drawString("curve error " + String.format("%.2f", generator.curveError(before)) + " -> "
+                + String.format("%.2f", generator.curveError(after)), left, top + h + 55);
+        g.dispose();
+        save(img, "docs/img/hill_climb.png");
+    }
+
     // expressive range: n levels per version, each one goes in a box by danger + hilliness, darker = more levels
     static void drawExpressiveRange(int n) throws Exception {
-        String[] names = {"random stitching", "+ fit rule", "+ maybe tiles (ours)"};
-        double[][] danger = new double[3][n];
-        double[][] hills = new double[3][n];
-        int[] looks = new int[3];
+        String[] names = {"random stitching", "+ fit rule", "+ maybe tiles (hand-in)", "+ hill climb (level 2)"};
+        int v = names.length;
+        double[][] danger = new double[v][n];
+        double[][] hills = new double[v][n];
+        int[] looks = new int[v];
         double maxDanger = 1;
         double maxHills = 0.1;
-        for (int k = 0; k < 3; k++) {
+        for (int k = 0; k < v; k++) {
             LevelGenerator generator = new LevelGenerator(1);
             generator.useFitRule = k >= 1;
             generator.rollTiles = k >= 2;
+            generator.useHillClimb = k >= 3;
             generator.usePlaytest = false;
             generator.printTries = false;
             HashSet<String> seen = new HashSet<String>();
@@ -329,9 +382,9 @@ public class DrawLevels {
         int bins = 20;
         int cell = 13;
         int size = bins * cell;
-        BufferedImage img = new BufferedImage(3 * (size + 90) + 40, size + 140, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage img = new BufferedImage(v * (size + 90) + 40, size + 140, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = start(img, Color.WHITE);
-        for (int k = 0; k < 3; k++) {
+        for (int k = 0; k < v; k++) {
             int[][] count = new int[bins][bins];
             int most = 1;
             for (int i = 0; i < n; i++) {
