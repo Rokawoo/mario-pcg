@@ -54,6 +54,8 @@ While it's played, the game tracks:
 - **Time** to reach the flag
 - **Hits taken** (meaning a power-up was lost)
 
+The time is graded against the level's **par time** (see below).
+
 ![level 1 as text](docs/img/text_level.png)
 
 ### 3. The switch
@@ -61,19 +63,31 @@ While it's played, the game tracks:
 Touching the flag transforms the text into real Mario.
 
 - Same Mario, same spot, but now real
-- Coins and the timer carry over so it feels seamless
+- Coins carry over so it feels seamless
+- The clock resets to level 2's par time
 
 ### 4. Level 2
 
 The trial decides which level 2 comes next:
 
-| Trial | Level 2 | Enemies + pits |
-|---|---|---|
-| No hits, under 15s | Harder | ~30 |
-| In between | Normal | ~20 |
-| Got hit, or over 30s | Easier | ~11 |
+| Trial | Level 2 | Enemies + pits | Clock |
+|---|---|---|---|
+| No hits, under par | Harder | ~30 | ~46s |
+| In between | Normal | ~20 | ~51s |
+| Got hit, or over 1.5× par | Easier | ~11 | ~60s |
 
 All three versions are built in the background during the trial, so there's no wait.
+
+### Par time
+
+Every level gets a time budget, built from the same difficulty score hill climbing uses (step 6).
+
+- **par = 1s per 5 tiles + ½s per difficulty point**, max 60s
+- **Trial:** the clock is 2× par, so slow players still finish and get graded
+- **Level 2:** the clock is its own par × the slack the trial earned
+  - harder ×0.8, normal ×1, easier ×1.35
+  - so harder levels get less time
+- An easy level 1 has a low par, so it can't buy a harder level 2
 
 ### Controls
 
@@ -259,26 +273,28 @@ Each one runs as `.\run.ps1 <command>` or `./run.sh <command>`:
 
 | Version | Our agent | A* | Unfair seams per level |
 |---|---|---|---|
-| Random stitching | 93/100 | 94/100 | 1.64 |
-| Fit rule | 99/100 | 98/100 | 0 |
-| Fit rule + playtest | 100/100 | 98/100 | 0 |
+| Random stitching | 98/100 | 98/100 | 1.53 |
+| Fit rule | 100/100 | 99/100 | 0 |
+| Fit rule + playtest (hand-in) | 100/100 | 99/100 | 0 |
+| Fit rule + hill climb + playtest (level 2) | 100/100 | 100/100 | 0 |
 
 An unfair seam is a climb of 4+, or a pit that's too wide.
 
-- **Random stitching still wins 93%.**
+- **Random stitching still wins 98%.**
   - Agents make 8+ tile running jumps that people can't
-  - So the win rate hides the problem
+  - So the win rate hides 1.5 unfair seams per level
 - **The fit rule** brings unfair seams to 0.
-- **The playtest** caught the 1 level the fit rule missed. Every level is beatable.
-- A* lost 2 levels our agent beat (seeds 1025, 1080).
+- **The playtest** never had to retry here, but it's what guarantees every level is beatable.
+- A* lost 1 hand-in level our agent beat (seed 1056, a mushroom drop).
+- 100/100 levels are unique, and 43 of the 44 middle chunks got used.
 
 ### Difficulty ramps up
 
 | Part of the level | Enemies | Pit columns |
 |---|---|---|
-| First third | 2.5 | 3.4 |
-| Middle third | 3.9 | 3.6 |
-| Last third | 3.9 | 2.0 |
+| First third | 2.4 | 3.7 |
+| Middle third | 4.0 | 3.3 |
+| Last third | 4.2 | 1.6 |
 
 ### Variety
 
@@ -300,12 +316,12 @@ More boxes used = more variety.
 
 ### Hill climbing vs the dice
 
-Also from `DrawLevels`, 1000 levels:
+Also from `Evaluate compare 100`:
 
-| | Dice | Hill climbing |
+| | Dice (hand-in) | Hill climbing (level 2) |
 |---|---|---|
-| Distance from the curve | 1.35 | 0.07 |
-| Repeated chunks per level | 2.2 | 0.03 |
+| Distance from the curve | 1.32 | 0.07 |
+| Repeated chunks per level | 2.48 | 0.08 |
 
 **So:**
 

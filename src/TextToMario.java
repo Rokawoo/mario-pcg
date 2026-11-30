@@ -43,6 +43,8 @@ public class TextToMario {
     static String[] versions = {"easy", "normal", "hard"};
     static double[][] curves = {{1.5, 4}, {2, 6}, {3.5, 7}};
     static String[] banners = {"EASIER 1-2", "WORLD 1-2", "HARDER 1-2"};
+    // level 2 clock = par x slack, so harder = less time
+    static double[] slack = {1.35, 1.0, 0.8};
 
     static JFrame window;
     static MarioRender render;
@@ -54,6 +56,7 @@ public class TextToMario {
     static ConcurrentLinkedQueue<Point> clicks = new ConcurrentLinkedQueue<Point>();
     static volatile Point mouse = new Point(-1, -1);
     static ConcurrentHashMap<String, String> level2 = new ConcurrentHashMap<String, String>();
+    static ConcurrentHashMap<String, Integer> level2Time = new ConcurrentHashMap<String, Integer>();
 
     static agents.human.Agent human = new agents.human.Agent();
     static Random glitch = new Random();
@@ -82,7 +85,8 @@ public class TextToMario {
             if (level1 == null) {
                 level1 = pickPhase(picker, auto);
             }
-            GameStatus status = playPhase(level1, picker.checkpointX(), bt);
+            int par = parSeconds(level1.indexOf("\n"), picker.difficulty());
+            GameStatus status = playPhase(level1, picker.checkpointX(), par, bt);
             if (endScreen(status) == KeyEvent.VK_N) {
                 picker.reset();
                 level1 = null;
@@ -138,6 +142,12 @@ public class TextToMario {
                     g.endDifficulty = curves[version][1];
                     String level = g.getGeneratedLevel(new MarioLevelModel(150, 16), new MarioTimer(60 * 1000));
                     if (g.passed && fitsAfterEveryEnd(g)) {
+                        double d = 0;
+                        for (Chunk c : g.placed) {
+                            d += LevelGenerator.difficulty(c);
+                        }
+                        // time first, the game loop waits on the level
+                        level2Time.put(versions[version], (int) Math.min(60, parSeconds(150, d) * slack[version]));
                         level2.put(versions[version], level.replace('M', '-'));
                         return;
                     }
@@ -218,9 +228,11 @@ public class TextToMario {
         }
     }
 
-    static GameStatus playPhase(String level1, int checkpointX, boolean bt) {
+    static GameStatus playPhase(String level1, int checkpointX, int par, boolean bt) {
         // plain ground after level 1 for now, level 2 gets picked at the flag
         MarioWorld world = makeWorld(joinLevels(level1, ground(16)), checkpointX);
+        // trial clock = 2x par, so slow players still finish and get graded
+        world.currentTimer = Math.min(60, 2 * par) * 1000;
         MarioAgent agent = human;
         if (bt) {
             agent = new agents.behaviorTree.Agent("tester_bt.xml");
@@ -254,7 +266,7 @@ public class TextToMario {
                 lastPower = power;
 
                 if (world.mario.x > checkpointX * 16 + 8) {
-                    version = pickVersion(ticks, hits);
+                    version = pickVersion(ticks, hits, par);
                     world = swapLevel2(world, level1, checkpointX, version);
                     if (bt) {
                         agent.initialize(new MarioForwardModel(world.clone()), new MarioTimer(MarioGame.maxTime));
@@ -266,7 +278,7 @@ public class TextToMario {
 
             Graphics2D g = startFrame();
             if (mode == 0) {
-                TextView.drawWorld(g, world, render, "1-1 TEXT");
+                TextView.drawWorld(g, world, render, "1-1 Skill Benchmark");
             } else {
                 drawSprites(world, spriteFrame, "1-2 " + versions[version].toUpperCase());
                 if (mode == 1) {
@@ -330,16 +342,21 @@ public class TextToMario {
         return world;
     }
 
-    // fast + no hits = harder level 2, got hit or slow = easier
-    static int pickVersion(int ticks, int hits) {
+    // par time: 1s per 5 tiles + half a second per difficulty point, max 60
+    static int parSeconds(int width, double difficulty) {
+        return (int) Math.min(60, width / 5.0 + difficulty / 2);
+    }
+
+    // beat par with no hits = harder level 2, got hit or way over par = easier
+    static int pickVersion(int ticks, int hits, int par) {
         double secs = ticks / (double) fps;
         int v = 1;
-        if (hits > 0 || secs > 30) {
+        if (hits > 0 || secs > par * 1.5) {
             v = 0;
-        } else if (secs < 15) {
+        } else if (secs < par) {
             v = 2;
         }
-        System.out.println("level 1: " + String.format("%.1f", secs) + "s, " + hits + " hits -> " + versions[v] + " level 2");
+        System.out.println("level 1: " + String.format("%.1f", secs) + "s (par " + par + "s), " + hits + " hits -> " + versions[v] + " level 2");
         return v;
     }
 
@@ -347,7 +364,7 @@ public class TextToMario {
     static MarioWorld swapLevel2(MarioWorld old, String level1, int checkpointX, int version) {
         while (level2.get(versions[version]) == null) {
             Graphics2D g = startFrame();
-            TextView.drawWorld(g, old, render, "1-1 TEXT");
+            TextView.drawWorld(g, old, render, "1-1 Skill Benchmark");
             render.drawStringDropShadow(g, "MAKING LEVEL 1-2...", 6, 12, 7);
             showFrame(g);
             sleep(100);
@@ -362,7 +379,7 @@ public class TextToMario {
         world.mario.isFire = old.mario.isFire;
         world.coins = old.coins;
         world.lives = old.lives;
-        world.currentTimer = old.currentTimer;
+        world.currentTimer = level2Time.get(versions[version]) * 1000;
         world.cameraX = old.cameraX;
         world.cameraY = old.cameraY;
         return world;
@@ -379,7 +396,7 @@ public class TextToMario {
 
     // real game sweeps in from the left with a torn edge
     static void drawTransition(Graphics2D g, MarioWorld world, int checkpointX, BufferedImage spriteFrame, int t) {
-        TextView.drawWorld(g, world, render, "1-1 TEXT");
+        TextView.drawWorld(g, world, render, "1-1 Skill Benchmark");
         int sweep = (int) (t * 280.0 / transitionFrames) - 12;
 
         Shape old = g.getClip();

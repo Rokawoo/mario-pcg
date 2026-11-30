@@ -148,6 +148,15 @@ public class ChunkPicker {
         return built.size() == picks + 2;
     }
 
+    // same score hill climbing uses, added up
+    public double difficulty() {
+        double sum = 0;
+        for (Chunk c : built) {
+            sum += LevelGenerator.difficulty(c);
+        }
+        return sum;
+    }
+
     // fake flag column = where the F is in our end chunk
     public int checkpointX() {
         int endX = (built.size() - 1) * 8;
