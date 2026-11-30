@@ -2,12 +2,14 @@
 
 CS 387, Project 4 · Team **LuigiDidItBetter**
 
-![a level](docs/img/level.png)
+![playthrough](docs/img/playthrough.gif)
 
 ## The idea
 
 Levels are built from small hand-drawn pieces called **chunks** (8 tiles wide, 16 tall).\
 The generator snaps them together into full Mario levels.
+
+![a level](docs/img/level.png)
 
 The game has two levels:
 
