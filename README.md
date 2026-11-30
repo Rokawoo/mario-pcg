@@ -1,6 +1,6 @@
 # mario levels from chunks
 
-cs 387, project 4.
+cs 387, project 4. team **LuigiDidItBetter**.
 
 we drew little 8x16 level pieces. the generator snaps them together. only where mario can make the jump. easy to hard. our p3 agent playtests every level.
 
@@ -80,16 +80,17 @@ why not a*? it thinks on wall clock time. busy pc = worse play. we saw it flip 5
 
 | command | does |
 |---|---|
+| (nothing) | random seed, watch it get played |
 | `GenerateLevel 42` | seed 42, ~6s, saves to `levels/test/`, watch it get played |
-| `GenerateLevels` | our 25 levels -> `levels/chunk/` |
-| `PlayLevel levels/chunk/lvl-3.txt` | you play. arrows, s jump, a run |
+| `GenerateLevels` | our 25 levels -> `levels/LuigiDidItBetter/` |
+| `PlayLevel levels/LuigiDidItBetter/lvl-3.txt` | you play. arrows, s jump, a run |
 | `Evaluate chunks` | every chunk alone, both agents |
 | `Evaluate compare 100` | the experiment below |
 | `DrawLevels` | redraws `docs/img` |
 
 ## levels
 
-`levels/chunk/lvl-1..25.txt`. seed = level number. `log.txt` = tries + chunks. rerun = same files. pictures in `docs/img/levels/`.
+`levels/LuigiDidItBetter/lvl-1..25.txt`. seed = level number. `log.txt` = tries + chunks. rerun = same files. pictures in `docs/img/levels/`.
 
 ## experiments
 

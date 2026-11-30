@@ -1,4 +1,5 @@
 # build + run
+#   .\run.ps1                    random seed, watch it play
 #   .\run.ps1 GenerateLevel 42
 #   .\run.ps1 GenerateLevels
 #   .\run.ps1 Evaluate compare 100
