@@ -28,23 +28,32 @@ public class Evaluate {
         }
     }
 
-    static MarioResult play(String agentName, String level) {
-        MarioAgent agent;
-        if (agentName.equals("bt")) {
-            agent = new agents.behaviorTree.Agent("tester_bt.xml");
-        } else {
-            agent = new agents.robinBaumgarten.Agent();
+    static void testChunks() {
+        ArrayList<Chunk> all = new LevelGenerator(0).allChunks();
+        ArrayList<Chunk> middle = new ArrayList<Chunk>();
+        for (Chunk c : all) {
+            if (!c.type.equals("start") && !c.type.equals("end")) {
+                middle.add(c);
+            }
         }
-        return new MarioGame().runGame(agent, level, 40, 0);
-    }
 
-    static boolean won(MarioResult r) {
-        return r.getGameStatus() == GameStatus.WIN;
-    }
+        boolean[] bt = new boolean[middle.size()];
+        boolean[] astar = new boolean[middle.size()];
+        IntStream.range(0, middle.size()).parallel().forEach(i -> {
+            bt[i] = won(play("bt", chunkTestLevel(middle.get(i))));
+        });
+        for (int i = 0; i < middle.size(); i++) {
+            astar[i] = won(play("astar", chunkTestLevel(middle.get(i))));
+        }
 
-    static float lastX(MarioResult r) {
-        ArrayList<MarioAgentEvent> events = r.getAgentEvents();
-        return events.get(events.size() - 1).getMarioX();
+        System.out.println("| chunk | in row | left pit | out row | right pit | enemies | bt | a* | rule problems |");
+        System.out.println("|---|---|---|---|---|---|---|---|---|");
+        for (int i = 0; i < middle.size(); i++) {
+            Chunk c = middle.get(i);
+            System.out.println("| " + c + " | " + c.inY + " | " + c.lead + " | " + c.outY + " | " + c.trail
+                    + " | " + c.countEnemies() + " | " + (bt[i] ? "win" : "FAIL") + " | " + (astar[i] ? "win" : "FAIL")
+                    + " | " + c.problems() + " |");
+        }
     }
 
     // run up + chunk + landing + flag
@@ -83,34 +92,6 @@ public class Evaluate {
             level += "\n";
         }
         return level;
-    }
-
-    static void testChunks() {
-        ArrayList<Chunk> all = new LevelGenerator(0).allChunks();
-        ArrayList<Chunk> middle = new ArrayList<Chunk>();
-        for (Chunk c : all) {
-            if (!c.type.equals("start") && !c.type.equals("end")) {
-                middle.add(c);
-            }
-        }
-
-        boolean[] bt = new boolean[middle.size()];
-        boolean[] astar = new boolean[middle.size()];
-        IntStream.range(0, middle.size()).parallel().forEach(i -> {
-            bt[i] = won(play("bt", chunkTestLevel(middle.get(i))));
-        });
-        for (int i = 0; i < middle.size(); i++) {
-            astar[i] = won(play("astar", chunkTestLevel(middle.get(i))));
-        }
-
-        System.out.println("| chunk | in row | left pit | out row | right pit | enemies | bt | a* | rule problems |");
-        System.out.println("|---|---|---|---|---|---|---|---|---|");
-        for (int i = 0; i < middle.size(); i++) {
-            Chunk c = middle.get(i);
-            System.out.println("| " + c + " | " + c.inY + " | " + c.lead + " | " + c.outY + " | " + c.trail
-                    + " | " + c.countEnemies() + " | " + (bt[i] ? "win" : "FAIL") + " | " + (astar[i] ? "win" : "FAIL")
-                    + " | " + c.problems() + " |");
-        }
     }
 
     @SuppressWarnings("unchecked")
@@ -250,6 +231,25 @@ public class Evaluate {
                 pits[third]++;
             }
         }
+    }
+
+    static MarioResult play(String agentName, String level) {
+        MarioAgent agent;
+        if (agentName.equals("bt")) {
+            agent = new agents.behaviorTree.Agent("tester_bt.xml");
+        } else {
+            agent = new agents.robinBaumgarten.Agent();
+        }
+        return new MarioGame().runGame(agent, level, 40, 0);
+    }
+
+    static boolean won(MarioResult r) {
+        return r.getGameStatus() == GameStatus.WIN;
+    }
+
+    static float lastX(MarioResult r) {
+        ArrayList<MarioAgentEvent> events = r.getAgentEvents();
+        return events.get(events.size() - 1).getMarioX();
     }
 
     static int count(boolean[] a) {

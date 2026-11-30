@@ -23,23 +23,24 @@ import engine.core.MarioTimer;
 import engine.core.MarioWorld;
 import engine.helper.GameStatus;
 import engine.helper.MarioActions;
+import levelGenerators.chunk.Chunk;
 import levelGenerators.chunk.LevelGenerator;
 
-// bonus mode: build level 1 by clicking chunks, play it as raw text,
-// at the flag it glitches into the real game and level 2 keeps going
-//   java TextToMario             you play: arrows, s jump, a run
-//   java TextToMario bt [seed]   our p3 agent plays, you still pick
+// bonus: build level 1 from chunks, play it as text, flag glitches into the real game
+//   java TextToMario [auto] [bt] [seed]
+//   auto = pcg picks the chunks, bt = our agent plays, no args = you do both
 public class TextToMario {
     static int S = 3; // window scale
     static int picks = 6;
     static int fps = 30;
+    static int pickFrames = 24;
     static int transitionFrames = 45;
 
     static JFrame window;
     static MarioRender render;
     static BufferedImage screen = new BufferedImage(256 * S, 240 * S, BufferedImage.TYPE_INT_RGB);
 
-    // input comes from the swing thread, the game loop reads it
+    // filled by swing, read by the game loop
     static ConcurrentLinkedQueue<Integer> keys = new ConcurrentLinkedQueue<Integer>();
     static ConcurrentLinkedQueue<Point> clicks = new ConcurrentLinkedQueue<Point>();
     static volatile Point mouse = new Point(-1, -1);
@@ -49,30 +50,36 @@ public class TextToMario {
     static Random glitch = new Random();
 
     public static void main(String[] args) throws Exception {
-        boolean bt = args.length > 0 && args[0].equals("bt");
-        long seed = args.length > 1 ? Long.parseLong(args[1]) : new Random().nextInt(100000);
+        boolean auto = false;
+        boolean bt = false;
+        long seed = new Random().nextInt(100000);
+        for (String a : args) {
+            if (a.equals("auto")) {
+                auto = true;
+            } else if (a.equals("bt")) {
+                bt = true;
+            } else {
+                seed = Long.parseLong(a);
+            }
+        }
         System.out.println("seed " + seed);
 
-        human.initialize(null, null);
         openWindow();
         startLevel2(seed);
-        ChunkPicker picker = new ChunkPicker(new LevelGenerator(seed), new Random(seed), picks);
+        ChunkPicker picker = new ChunkPicker(new LevelGenerator(seed), new Random(seed), picks, auto);
 
         String level = null;
         while (true) {
             if (level == null) {
-                level = pickPhase(picker);
+                level = pickPhase(picker, auto);
             }
             GameStatus status = playPhase(level, picker.checkpointX(), bt);
-            int key = endScreen(status);
-            if (key == KeyEvent.VK_N) {
+            if (endScreen(status) == KeyEvent.VK_N) {
                 picker.reset();
                 level = null;
             }
         }
     }
-
-    // ---------- window + input ----------
 
     static void openWindow() {
         window = new JFrame("LuigiDidItBetter - text to mario");
@@ -108,43 +115,14 @@ public class TextToMario {
         render.requestFocusInWindow();
     }
 
-    // drawing goes into screen in game pixels (256x240), then onto the window
-    static Graphics2D startFrame() {
-        Graphics2D g = screen.createGraphics();
-        g.scale(S, S);
-        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-        return g;
-    }
-
-    static void showFrame(Graphics2D g) {
-        g.dispose();
-        Graphics out = render.getGraphics();
-        if (out != null) {
-            out.drawImage(screen, 0, 0, null);
-            out.dispose();
-        }
-    }
-
-    static void sleep(long ms) {
-        try {
-            Thread.sleep(Math.max(0, ms));
-        } catch (InterruptedException e) {
-        }
-    }
-
-    // ---------- level 2 ----------
-
-    // made in the background while you pick, normal generator + playtest
-    // its start chunk gets cut off so it carries on from our checkpoint
+    // level 2 gets made while you pick, start chunk cut off so it follows our end chunk
     static void startLevel2(long seed) {
         Thread maker = new Thread(() -> {
-            levelGenerators.chunk.Chunk checkpoint = ChunkPicker.flatChunk("checkpoint");
             for (long s = seed + 1; ; s++) {
                 LevelGenerator g = new LevelGenerator(s);
                 g.printTries = false;
                 String level = g.getGeneratedLevel(new MarioLevelModel(150, 16), new MarioTimer(60 * 1000));
-                if (g.passed && g.fits(checkpoint, g.placed.get(1))) {
+                if (g.passed && fitsAfterEveryEnd(g)) {
                     level2 = cutColumns(level, g.placed.get(0).width);
                     return;
                 }
@@ -154,12 +132,84 @@ public class TextToMario {
         maker.start();
     }
 
+    // we dont know which end chunk you'll pick yet
+    static boolean fitsAfterEveryEnd(LevelGenerator g) {
+        for (Chunk c : g.allChunks()) {
+            if (c.type.equals("end") && !g.fits(c, g.placed.get(1))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     static String cutColumns(String level, int n) {
         String out = "";
         for (String row : level.split("\n")) {
             out += row.substring(n) + "\n";
         }
         return out;
+    }
+
+    static String pickPhase(ChunkPicker picker, boolean auto) {
+        keys.clear();
+        clicks.clear();
+        int choice = -1;
+        int wait = 0;
+        while (!picker.done()) {
+            Point hover = mouse;
+            if (auto) {
+                // pcg picks, its card stays lit for a bit so you can follow along
+                if (choice < 0) {
+                    choice = picker.autoChoice();
+                    wait = pickFrames;
+                }
+                hover = picker.cardCenter(choice);
+                wait--;
+                if (wait == 0) {
+                    picker.pick(choice);
+                    choice = -1;
+                }
+            } else {
+                userInput(picker);
+            }
+            Graphics2D g = startFrame();
+            picker.draw(g, render, hover.x, hover.y);
+            showFrame(g);
+            sleep(1000 / fps);
+        }
+
+        // show the finished level 1 for a sec, level 2 might still be cooking
+        long start = System.currentTimeMillis();
+        while (level2 == null || System.currentTimeMillis() - start < 1000) {
+            Graphics2D g = startFrame();
+            picker.draw(g, render, -1, -1);
+            String text = level2 == null ? "MAKING LEVEL 1-2..." : "LEVEL 1-1 DONE";
+            render.drawStringDropShadow(g, text, 16 - text.length() / 2, 16, 7);
+            showFrame(g);
+            sleep(1000 / fps);
+        }
+        return joinLevels(picker.levelText(), level2);
+    }
+
+    static void userInput(ChunkPicker picker) {
+        Point p = clicks.poll();
+        while (p != null) {
+            picker.pick(picker.cardAt(p.x, p.y));
+            p = clicks.poll();
+        }
+        Integer k = keys.poll();
+        while (k != null) {
+            if (k >= KeyEvent.VK_1 && k <= KeyEvent.VK_3) {
+                picker.pick(k - KeyEvent.VK_1);
+            }
+            if (k == KeyEvent.VK_R) {
+                picker.newOptions();
+            }
+            if (k == KeyEvent.VK_BACK_SPACE) {
+                picker.undo();
+            }
+            k = keys.poll();
+        }
     }
 
     static String joinLevels(String a, String b) {
@@ -171,49 +221,6 @@ public class TextToMario {
         }
         return out;
     }
-
-    // ---------- 1. pick chunks ----------
-
-    static String pickPhase(ChunkPicker picker) {
-        keys.clear();
-        clicks.clear();
-        while (!picker.done()) {
-            Point p = clicks.poll();
-            while (p != null) {
-                picker.pick(picker.cardAt(p.x, p.y));
-                p = clicks.poll();
-            }
-            Integer k = keys.poll();
-            while (k != null) {
-                if (k >= KeyEvent.VK_1 && k <= KeyEvent.VK_3) {
-                    picker.pick(k - KeyEvent.VK_1);
-                }
-                if (k == KeyEvent.VK_R) {
-                    picker.newOptions();
-                }
-                if (k == KeyEvent.VK_BACK_SPACE) {
-                    picker.undo();
-                }
-                k = keys.poll();
-            }
-            Graphics2D g = startFrame();
-            picker.draw(g, render, mouse.x, mouse.y);
-            showFrame(g);
-            sleep(1000 / fps);
-        }
-
-        while (level2 == null) {
-            Graphics2D g = startFrame();
-            g.setColor(TextView.background);
-            g.fillRect(0, 0, 256, 240);
-            render.drawStringDropShadow(g, "MAKING LEVEL 1-2...", 6, 14, 7);
-            showFrame(g);
-            sleep(100);
-        }
-        return joinLevels(picker.levelText(), level2);
-    }
-
-    // ---------- 2. play: text -> glitch -> sprites ----------
 
     static GameStatus playPhase(String level, int checkpointX, boolean bt) {
         MarioWorld world = new MarioWorld(null);
@@ -236,12 +243,10 @@ public class TextToMario {
         long next = System.currentTimeMillis();
 
         while (world.gameStatus == GameStatus.RUNNING) {
-            // world stays frozen while it glitches
+            // frozen during the transition
             if (mode != 1) {
-                // only the bt agent looks at the model
                 MarioForwardModel model = bt ? new MarioForwardModel(world.clone()) : null;
-                boolean[] actions = agent.getActions(model, new MarioTimer(MarioGame.maxTime));
-                world.update(actions);
+                world.update(agent.getActions(model, new MarioTimer(MarioGame.maxTime)));
             }
             if (mode == 0 && world.mario.x > checkpointX * 16 + 8) {
                 mode = 1;
@@ -264,16 +269,15 @@ public class TextToMario {
                     g.drawImage(spriteFrame, 0, 0, null);
                 }
             }
-            if (banner > 0) {
-                String text = mode == 2 ? "WORLD 1-2" : (mode == 0 ? "WORLD 1-1" : "");
+            if (banner > 0 && mode != 1) {
+                String text = mode == 0 ? "WORLD 1-1" : "WORLD 1-2";
                 render.drawStringDropShadow(g, text, 16 - text.length() / 2, 12, 7);
-                if (mode != 1) {
-                    banner--;
-                }
+                banner--;
             }
             showFrame(g);
 
-            next += 1000 / fps;
+            // no catch up burst after a lag spike
+            next = Math.max(next + 1000 / fps, System.currentTimeMillis());
             sleep(next - System.currentTimeMillis());
         }
         return world.gameStatus;
@@ -288,7 +292,7 @@ public class TextToMario {
         og.dispose();
     }
 
-    // real game sweeps in from the left over the text, with a glitchy edge
+    // real game sweeps in from the left with a torn edge
     static void drawTransition(Graphics2D g, MarioWorld world, int checkpointX, BufferedImage spriteFrame, int t) {
         TextView.drawWorld(g, world, checkpointX, render, "1-1 TEXT");
         int sweep = (int) (t * 280.0 / transitionFrames) - 12;
@@ -298,7 +302,6 @@ public class TextToMario {
         g.drawImage(spriteFrame, 0, 0, null);
         g.setClip(old);
 
-        // torn slices around the edge
         for (int i = 0; i < 14; i++) {
             int y = glitch.nextInt(240);
             int h = 2 + glitch.nextInt(7);
@@ -313,8 +316,7 @@ public class TextToMario {
         g.fillRect(sweep - 6, 0, 6, 240);
     }
 
-    // ---------- 3. end ----------
-
+    // fades the last frame, returns enter or n
     static int endScreen(GameStatus status) {
         keys.clear();
         String title = status == GameStatus.WIN ? "YOU MADE IT!" : "GAME OVER";
@@ -335,6 +337,31 @@ public class TextToMario {
                 return k;
             }
             sleep(1000 / fps);
+        }
+    }
+
+    // draw in game pixels (256x240), scaled up
+    static Graphics2D startFrame() {
+        Graphics2D g = screen.createGraphics();
+        g.scale(S, S);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+        return g;
+    }
+
+    static void showFrame(Graphics2D g) {
+        g.dispose();
+        Graphics out = render.getGraphics();
+        if (out != null) {
+            out.drawImage(screen, 0, 0, null);
+            out.dispose();
+        }
+    }
+
+    static void sleep(long ms) {
+        try {
+            Thread.sleep(Math.max(0, ms));
+        } catch (InterruptedException e) {
         }
     }
 }

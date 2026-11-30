@@ -95,7 +95,7 @@ public class MarioWorld {
         this.sprites.add(this.mario);
     }
 
-    // p4: text mode needs every sprite (power ups, shells...)
+    // p4: for text mode
     public ArrayList<MarioSprite> getSprites() {
         return sprites;
     }

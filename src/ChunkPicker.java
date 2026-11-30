@@ -2,6 +2,7 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Random;
@@ -10,44 +11,40 @@ import engine.core.MarioRender;
 import levelGenerators.chunk.Chunk;
 import levelGenerators.chunk.LevelGenerator;
 
-// point and click level 1: you pick 1 of 3 chunks, only ones that fit get offered
+// level 1 builder: pick 1 of 3 chunks, only ones that fit show up, last pick = end chunk with the flag
 public class ChunkPicker {
     LevelGenerator generator;
     Random random;
     int picks;
+    boolean auto;
+    String want = "";
 
     ArrayList<Chunk> starts = new ArrayList<Chunk>();
     ArrayList<Chunk> middle = new ArrayList<Chunk>();
+    ArrayList<Chunk> ends = new ArrayList<Chunk>();
     ArrayList<Chunk> built = new ArrayList<Chunk>();
     ArrayList<Chunk> options = new ArrayList<Chunk>();
-    Chunk checkpoint;
+    String hint = "click a chunk or 1 2 3    R new options    BKSP undo";
 
-    // card layout in game pixels
     int cardY = 84;
     int cardW = 64;
     int[] cardX = {12, 96, 180};
 
-    public ChunkPicker(LevelGenerator generator, Random random, int picks) {
+    public ChunkPicker(LevelGenerator generator, Random random, int picks, boolean auto) {
         this.generator = generator;
         this.random = random;
         this.picks = picks;
+        this.auto = auto;
         for (Chunk c : generator.allChunks()) {
             if (c.type.equals("start")) {
                 starts.add(c);
-            } else if (!c.type.equals("end")) {
+            } else if (c.type.equals("end")) {
+                ends.add(c);
+            } else {
                 middle.add(c);
             }
         }
-        checkpoint = flatChunk("checkpoint");
         reset();
-    }
-
-    static Chunk flatChunk(String name) {
-        String[] rows = new String[16];
-        for (int y = 0; y < 16; y++) {
-            rows[y] = y >= 14 ? "XXXXXXXX" : "--------";
-        }
-        return new Chunk(name, "rest", rows);
     }
 
     public void reset() {
@@ -56,31 +53,38 @@ public class ChunkPicker {
         newOptions();
     }
 
-    public boolean done() {
-        return built.size() - 1 >= picks;
-    }
-
-    // 3 chunks that fit, try to show different folders
     public void newOptions() {
         options.clear();
-        Chunk prev = built.get(built.size() - 1);
+        int n = built.size();
+        Chunk prev = built.get(n - 1);
+
+        // last pick comes from end/
+        ArrayList<Chunk> pool = middle;
+        if (n - 1 == picks) {
+            pool = ends;
+        }
         ArrayList<Chunk> fit = new ArrayList<Chunk>();
-        for (Chunk c : middle) {
-            int n = built.size();
-            boolean recent = built.get(n - 1) == c || (n > 1 && built.get(n - 2) == c);
+        for (Chunk c : pool) {
+            boolean recent = c == prev || (n > 1 && c == built.get(n - 2));
             if (generator.fits(prev, c) && !recent) {
                 fit.add(c);
             }
         }
         Collections.shuffle(fit, random);
-        for (Chunk c : fit) {
-            boolean typeShown = false;
-            for (Chunk o : options) {
-                if (o.type.equals(c.type)) {
-                    typeShown = true;
+
+        // auto: make sure the folder the ramp wants shows up
+        if (auto) {
+            want = pool == ends ? "end" : generator.slotType(n - 1, picks);
+            for (Chunk c : fit) {
+                if (c.type.equals(want) && !hasType(want)) {
+                    options.add(c);
                 }
             }
-            if (options.size() < 3 && !typeShown) {
+        }
+
+        // different folders first, then fill up
+        for (Chunk c : fit) {
+            if (options.size() < 3 && !hasType(c.type)) {
                 options.add(c);
             }
         }
@@ -89,10 +93,19 @@ public class ChunkPicker {
                 options.add(c);
             }
         }
-        // nothing fits, flat ground so you can't get stuck
         if (options.isEmpty()) {
-            options.add(flatChunk("flat"));
+            options.add(flatChunk());
         }
+        Collections.shuffle(options, random);
+    }
+
+    boolean hasType(String type) {
+        for (Chunk o : options) {
+            if (o.type.equals(type)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public void pick(int i) {
@@ -100,9 +113,27 @@ public class ChunkPicker {
             return;
         }
         built.add(options.get(i));
-        if (!done()) {
+        if (done()) {
+            options.clear();
+        } else {
             newOptions();
         }
+    }
+
+    // auto: take the wanted folder, random if none of it fit
+    public int autoChoice() {
+        ArrayList<Integer> good = new ArrayList<Integer>();
+        for (int i = 0; i < options.size(); i++) {
+            if (options.get(i).type.equals(want)) {
+                good.add(i);
+            }
+        }
+        int choice = random.nextInt(options.size());
+        if (!good.isEmpty()) {
+            choice = good.get(random.nextInt(good.size()));
+        }
+        hint = "pcg wants " + want + " -> [" + (choice + 1) + "] " + options.get(choice).type;
+        return choice;
     }
 
     public void undo() {
@@ -112,19 +143,32 @@ public class ChunkPicker {
         }
     }
 
-    // column of the fake flag inside the checkpoint chunk
-    public int checkpointX() {
-        return built.size() * 8 + 4;
+    // start + middle picks + end
+    public boolean done() {
+        return built.size() == picks + 2;
     }
 
-    // start + picks + checkpoint as level text
+    // fake flag column = where the F is in our end chunk
+    public int checkpointX() {
+        int endX = (built.size() - 1) * 8;
+        Chunk end = built.get(built.size() - 1);
+        for (int y = 0; y < 16; y++) {
+            int x = end.rows[y].indexOf('F');
+            if (x >= 0) {
+                return endX + x;
+            }
+        }
+        return endX + 4;
+    }
+
+    // level 1 flag is fake, a real F would end the game here
     public String levelText() {
         String text = "";
         for (int y = 0; y < 16; y++) {
             for (Chunk c : built) {
-                text += c.rows[y];
+                text += c.rows[y].replace('F', '-');
             }
-            text += checkpoint.rows[y] + "\n";
+            text += "\n";
         }
         return text;
     }
@@ -138,13 +182,18 @@ public class ChunkPicker {
         return -1;
     }
 
+    public Point cardCenter(int i) {
+        return new Point(cardX[i] + cardW / 2, cardY + 64);
+    }
+
     public void draw(Graphics2D g, MarioRender render, int mouseX, int mouseY) {
         g.setColor(TextView.background);
         g.fillRect(0, 0, 256, 240);
         render.drawStringDropShadow(g, "BUILD LEVEL 1-1", 1, 0, 7);
-        render.drawStringDropShadow(g, "CHUNK " + Math.min(built.size(), picks) + "/" + picks, 21, 0, 7);
+        String step = built.size() > picks ? "FLAG" : "CHUNK " + built.size() + "/" + picks;
+        render.drawStringDropShadow(g, step, 21, 0, 7);
 
-        // level so far as a minimap, hovered card shown in the next spot
+        // minimap, hovered card shows up faded at the end
         int hover = cardAt(mouseX, mouseY);
         ArrayList<Chunk> preview = new ArrayList<Chunk>(built);
         if (hover >= 0) {
@@ -152,13 +201,12 @@ public class ChunkPicker {
         }
         for (int i = 0; i < preview.size(); i++) {
             Chunk c = preview.get(i);
-            boolean ghost = i >= built.size();
             for (int y = 0; y < 16; y++) {
                 for (int x = 0; x < 8; x++) {
                     char ch = c.rows[y].charAt(x);
                     if (ch != '-') {
                         Color col = TextView.charColor(ch);
-                        g.setColor(ghost ? col.darker().darker() : col);
+                        g.setColor(i >= built.size() ? col.darker().darker() : col);
                         g.fillRect((i * 8 + x) * 4, 24 + y * 2, 4, 2);
                     }
                 }
@@ -169,9 +217,8 @@ public class ChunkPicker {
 
         g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 6));
         g.setColor(new Color(150, 150, 170));
-        g.drawString("click a chunk or 1 2 3    R new options    BKSP undo", 8, 68);
+        g.drawString(hint, 8, 68);
 
-        // the 3 cards
         for (int i = 0; i < options.size(); i++) {
             Chunk c = options.get(i);
             int x0 = cardX[i];
@@ -200,6 +247,15 @@ public class ChunkPicker {
         if (type.equals("easy")) return new Color(90, 210, 100);
         if (type.equals("medium")) return new Color(250, 200, 60);
         if (type.equals("hard")) return new Color(240, 80, 70);
+        if (type.equals("end")) return TextView.flagColor;
         return new Color(90, 150, 240);
+    }
+
+    Chunk flatChunk() {
+        String[] rows = new String[16];
+        for (int y = 0; y < 16; y++) {
+            rows[y] = y >= 14 ? "XXXXXXXX" : "--------";
+        }
+        return new Chunk("flat", "rest", rows);
     }
 }

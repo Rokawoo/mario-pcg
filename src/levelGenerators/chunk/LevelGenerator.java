@@ -138,74 +138,26 @@ public class LevelGenerator implements MarioLevelGenerator {
         return chunks;
     }
 
-    // can mario get from a onto b
-    public boolean fits(Chunk a, Chunk b) {
-        int climb = a.outY - b.inY; // + = b higher
-        int gap = a.trail + b.lead;
-        if (climb > maxClimb) {
-            return false;
-        }
-        // down = flat
-        return gap <= maxGap[Math.max(0, climb)];
-    }
-
-    // which folder for slot i
-    String slotType(int i, int n) {
-        if (i % 3 == 2) {
-            return "rest";
-        }
-        // 0 easy -> 2 hard, roll in between
-        double d = n > 1 ? 2.0 * i / (n - 1) : 0;
-        int tier = (int) d;
-        if (random.nextDouble() < d - tier) {
-            tier++;
-        }
-        return tiers[Math.min(tier, 2)];
-    }
-
-    Chunk pickChunk(String type, Chunk prev) {
-        ArrayList<Chunk> options = new ArrayList<Chunk>();
-        for (Chunk c : middleChunks.get(type)) {
-            if (useFitRule && !fits(prev, c)) {
-                continue;
+    @Override
+    public String getGeneratedLevel(MarioLevelModel model, MarioTimer timer) {
+        String level = "";
+        passed = false;
+        for (tries = 1; tries <= maxTries; tries++) {
+            level = buildLevel(model);
+            if (!usePlaytest) {
+                return level;
             }
-            if (usedRecently(c)) {
-                continue;
+            if (playtest(level)) {
+                passed = true;
+                return level;
             }
-            options.add(c);
-        }
-        // nothing fits, flat
-        if (options.isEmpty()) {
-            return flat;
-        }
-        return options.get(random.nextInt(options.size()));
-    }
-
-    // no repeats in last 2
-    boolean usedRecently(Chunk c) {
-        int n = placed.size();
-        for (int i = Math.max(0, n - 2); i < n; i++) {
-            if (placed.get(i) == c) {
-                return true;
+            if (printTries) {
+                System.out.println("  try " + tries + " failed the playtest, building a new one");
             }
         }
-        return false;
-    }
-
-    // Convert the blocks in chunk txt file to level blocks
-    void placeChunk(MarioLevelModel model, Chunk chunk, int startX) {
-        for (int y = 0; y < chunkHeight; y++) {
-            for (int x = 0; x < chunk.width; x++) {
-                model.setBlock(startX + x, y, chunk.rows[y].charAt(x));
-            }
-        }
-        placed.add(chunk);
-        placedX.add(startX);
-    }
-
-    // Randomly pick one of the chunks
-    Chunk randomChunk(ArrayList<Chunk> list) {
-        return list.get(random.nextInt(list.size()));
+        tries = maxTries;
+        System.out.println("  warning: no try passed the playtest, keeping the last one");
+        return level;
     }
 
     String buildLevel(MarioLevelModel model) {
@@ -239,33 +191,81 @@ public class LevelGenerator implements MarioLevelGenerator {
         return model.getMap();
     }
 
+    // Randomly pick one of the chunks
+    Chunk randomChunk(ArrayList<Chunk> list) {
+        return list.get(random.nextInt(list.size()));
+    }
+
+    // Convert the blocks in chunk txt file to level blocks
+    void placeChunk(MarioLevelModel model, Chunk chunk, int startX) {
+        for (int y = 0; y < chunkHeight; y++) {
+            for (int x = 0; x < chunk.width; x++) {
+                model.setBlock(startX + x, y, chunk.rows[y].charAt(x));
+            }
+        }
+        placed.add(chunk);
+        placedX.add(startX);
+    }
+
+    // which folder for slot i
+    public String slotType(int i, int n) {
+        if (i % 3 == 2) {
+            return "rest";
+        }
+        // 0 easy -> 2 hard, roll in between
+        double d = n > 1 ? 2.0 * i / (n - 1) : 0;
+        int tier = (int) d;
+        if (random.nextDouble() < d - tier) {
+            tier++;
+        }
+        return tiers[Math.min(tier, 2)];
+    }
+
+    Chunk pickChunk(String type, Chunk prev) {
+        ArrayList<Chunk> options = new ArrayList<Chunk>();
+        for (Chunk c : middleChunks.get(type)) {
+            if (useFitRule && !fits(prev, c)) {
+                continue;
+            }
+            if (usedRecently(c)) {
+                continue;
+            }
+            options.add(c);
+        }
+        // nothing fits, flat
+        if (options.isEmpty()) {
+            return flat;
+        }
+        return options.get(random.nextInt(options.size()));
+    }
+
+    // can mario get from a onto b
+    public boolean fits(Chunk a, Chunk b) {
+        int climb = a.outY - b.inY; // + = b higher
+        int gap = a.trail + b.lead;
+        if (climb > maxClimb) {
+            return false;
+        }
+        // down = flat
+        return gap <= maxGap[Math.max(0, climb)];
+    }
+
+    // no repeats in last 2
+    boolean usedRecently(Chunk c) {
+        int n = placed.size();
+        for (int i = Math.max(0, n - 2); i < n; i++) {
+            if (placed.get(i) == c) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // did our agent reach the flag
     public boolean playtest(String level) {
         MarioGame game = new MarioGame();
         MarioResult result = game.runGame(new agents.behaviorTree.Agent(testerTree), level, testTime, 0);
         return result.getGameStatus() == GameStatus.WIN;
-    }
-
-    @Override
-    public String getGeneratedLevel(MarioLevelModel model, MarioTimer timer) {
-        String level = "";
-        passed = false;
-        for (tries = 1; tries <= maxTries; tries++) {
-            level = buildLevel(model);
-            if (!usePlaytest) {
-                return level;
-            }
-            if (playtest(level)) {
-                passed = true;
-                return level;
-            }
-            if (printTries) {
-                System.out.println("  try " + tries + " failed the playtest, building a new one");
-            }
-        }
-        tries = maxTries;
-        System.out.println("  warning: no try passed the playtest, keeping the last one");
-        return level;
     }
 
     // for Evaluate + DrawLevels

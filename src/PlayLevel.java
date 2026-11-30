@@ -31,7 +31,7 @@ public class PlayLevel {
         return content;
     }
 
-    // java PlayLevel [file], arrows + s jump + a run
+    // java PlayLevel [file], wasd/arrows, space jump, shift run
     public static void main(String[] args) {
         String file = args.length > 0 ? args[0] : "./levels/LuigiDidItBetter/lvl-1.txt";
         MarioGame game = new MarioGame();
