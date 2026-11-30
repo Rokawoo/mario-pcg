@@ -308,24 +308,24 @@ public class DrawLevels {
         BufferedImage img = new BufferedImage(left + n * barW + 40, top + h + 80, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = start(img, Color.WHITE);
         g.setFont(new Font("SansSerif", Font.PLAIN, 14));
-        String[] tierNames = {"rest", "easy", "medium", "hard"};
-        for (int t = 0; t < 4; t++) {
-            int y = top + h - t * h / 3;
+        int most = 7;
+        for (int d = 0; d <= most; d++) {
+            int y = top + h - d * h / most;
             g.setColor(new Color(225, 225, 225));
             g.drawLine(left, y, left + n * barW, y);
             g.setColor(Color.BLACK);
-            g.drawString(tierNames[t], 20, y + 5);
+            g.drawString("" + d, 50, y + 5);
         }
 
         int half = (barW - 8) / 2;
         for (int i = 0; i < n; i++) {
             int x = left + i * barW;
-            // rest = 0, still show a sliver
-            int hb = Math.max(6, (int) (LevelGenerator.tier(before.get(i)) * h / 3));
-            int ha = Math.max(6, (int) (LevelGenerator.tier(after.get(i)) * h / 3));
+            // 0 still shows a sliver
+            int hb = Math.max(6, (int) (LevelGenerator.difficulty(before.get(i)) * h / most));
+            int ha = Math.max(6, (int) (LevelGenerator.difficulty(after.get(i)) * h / most));
             bar(g, x, top + h - hb, half, hb, new Color(195, 195, 195));
             bar(g, x + half + 2, top + h - ha, half, ha, typeColor(after.get(i).type));
-            int ty = top + h - (int) (generator.target(i, n) * h / 3);
+            int ty = top + h - (int) (generator.target(i, n) * h / most);
             g.setColor(Color.BLACK);
             g.setStroke(new BasicStroke(3));
             g.drawLine(x - 2, ty, x + barW - 6, ty);
@@ -333,7 +333,7 @@ public class DrawLevels {
         }
 
         g.setFont(new Font("SansSerif", Font.BOLD, 16));
-        g.drawString("seed " + seed + ":  gray = dice guess,  color = after hill climbing,  black = target", left, 30);
+        g.drawString("seed " + seed + ":  gray = dice guess,  color = after hill climbing,  black = target.  difficulty = folder + enemies + pits", left, 30);
         g.drawString("curve error " + String.format("%.2f", generator.curveError(before)) + " -> "
                 + String.format("%.2f", generator.curveError(after)), left, top + h + 55);
         g.dispose();

@@ -39,9 +39,9 @@ public class TextToMario {
     static int pickFrames = 24;
     static int transitionFrames = 45;
 
-    // level 2 versions, hill climbed toward these curves (start tier, end tier)
+    // level 2 versions, hill climbed toward these difficulty curves (start, end)
     static String[] versions = {"easy", "normal", "hard"};
-    static double[][] curves = {{1, 2}, {1, 3}, {2, 3}};
+    static double[][] curves = {{1.5, 4}, {2, 6}, {3.5, 7}};
     static String[] banners = {"EASIER 1-2", "WORLD 1-2", "HARDER 1-2"};
 
     static JFrame window;
@@ -134,8 +134,8 @@ public class TextToMario {
                     LevelGenerator g = new LevelGenerator(s);
                     g.printTries = false;
                     g.useHillClimb = true;
-                    g.startTier = curves[version][0];
-                    g.endTier = curves[version][1];
+                    g.startDifficulty = curves[version][0];
+                    g.endDifficulty = curves[version][1];
                     String level = g.getGeneratedLevel(new MarioLevelModel(150, 16), new MarioTimer(60 * 1000));
                     if (g.passed && fitsAfterEveryEnd(g)) {
                         level2.put(versions[version], level.replace('M', '-'));

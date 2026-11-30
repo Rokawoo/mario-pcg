@@ -37,9 +37,9 @@ public class LevelGenerator implements MarioLevelGenerator {
     public boolean useHillClimb = false; // text mode level 2 turns it on
     public boolean printTries = true;
 
-    // target curve: 1 = easy, 2 = medium, 3 = hard, rest slots = 0. text mode moves these
-    public double startTier = 1;
-    public double endTier = 3;
+    // target difficulty curve, rest slots = 0. text mode moves these
+    public double startDifficulty = 2;
+    public double endDifficulty = 6;
     int climbSteps = 500;
 
     String[] tiers = {"easy", "medium", "hard"};
@@ -305,11 +305,11 @@ public class LevelGenerator implements MarioLevelGenerator {
         return s;
     }
 
-    // avg squared miss between each slot's folder and the target curve
+    // avg squared miss between each slot's difficulty and the target curve
     public double curveError(ArrayList<Chunk> middle) {
         double sum = 0;
         for (int i = 0; i < middle.size(); i++) {
-            double miss = tier(middle.get(i)) - target(i, middle.size());
+            double miss = difficulty(middle.get(i)) - target(i, middle.size());
             sum += miss * miss;
         }
         return sum / middle.size();
@@ -319,14 +319,16 @@ public class LevelGenerator implements MarioLevelGenerator {
         if (i % 3 == 2) {
             return 0;
         }
-        return startTier + (endTier - startTier) * i / (n - 1.0);
+        return startDifficulty + (endDifficulty - startDifficulty) * i / (n - 1.0);
     }
 
-    public static double tier(Chunk c) {
-        if (c.type.equals("easy")) return 1;
-        if (c.type.equals("medium")) return 2;
-        if (c.type.equals("hard")) return 3;
-        return 0;
+    // folder (rest 0 .. hard 3) + enemies + pit columns. the dice only knows the folder
+    public static double difficulty(Chunk c) {
+        int folder = 0;
+        if (c.type.equals("easy")) folder = 1;
+        if (c.type.equals("medium")) folder = 2;
+        if (c.type.equals("hard")) folder = 3;
+        return folder + c.countEnemies() + c.countPits();
     }
 
     // Convert the blocks in chunk txt file to level blocks, maybe tiles get rolled here

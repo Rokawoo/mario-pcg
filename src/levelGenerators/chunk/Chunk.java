@@ -77,6 +77,16 @@ public class Chunk {
         return rollsTo[i].charAt(random.nextInt(rollsTo[i].length()));
     }
 
+    public int countPits() {
+        int count = 0;
+        for (int x = 0; x < width; x++) {
+            if (floorAt(x) == -1) {
+                count++;
+            }
+        }
+        return count;
+    }
+
     public int countEnemies() {
         int count = 0;
         for (String row : rows) {
