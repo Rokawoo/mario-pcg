@@ -89,6 +89,10 @@ public class ChunkPicker {
                 options.add(c);
             }
         }
+        // nothing fits, flat ground so you can't get stuck
+        if (options.isEmpty()) {
+            options.add(flatChunk("flat"));
+        }
     }
 
     public void pick(int i) {
