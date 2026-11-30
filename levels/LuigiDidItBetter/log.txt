@@ -1,50 +1,50 @@
-lvl-1  seed=1  tries=1  passed=true  time=21s
-  start/mushroom_mid easy/gap_3 medium/brick_step rest/question_block easy/gap_3 easy/goomba_pair rest/low_platform easy/gap_2 medium/gap_4 rest/flat hard/pipe_gap medium/spiky rest/low_platform medium/gap_4 hard/piranha_pipe rest/hill hard/pipe_gap end/coins
+lvl-1  seed=1  tries=1  passed=true  time=24s
+  start/mushroom_mid easy/gap_3 medium/brick_step rest/question_block medium/koopa_pair easy/steps rest/question_block easy/goomba_pair medium/mushroom_climb rest/coin_blocks medium/gap_4 hard/piranha_pipe rest/hill medium/koopa_goomba medium/spiky rest/oneup hard/piranha_pipe end/coins
 lvl-2  seed=2  tries=1  passed=true  time=23s
-  start/mushroom_low easy/goomba_pair easy/koopa rest/oneup easy/mushroom_hop medium/stairs_up rest/oneup medium/mushroom_steps_down medium/koopa_goomba rest/mushroom_brick medium/blocks_goombas hard/bullet_bill rest/question_block hard/pipe_gap hard/piranha_pipe rest/hill hard/pipe_gap end/normal_low
+  start/mushroom_low easy/goomba_pair easy/pipe rest/hill medium/mushroom_bricks easy/gap_2 rest/oneup medium/koopa_goomba medium/spiky rest/low_platform medium/blocks_goombas medium/brick_step rest/low_platform hard/winged_koopa hard/spiky_pair rest/mushroom_brick hard/winged_koopa end/normal_low
 lvl-3  seed=3  tries=1  passed=true  time=22s
-  start/normal_low easy/gap_2 easy/koopa rest/coins easy/gap_2 easy/pipe rest/hill easy/mushroom_hop medium/spiky rest/question_block medium/mushroom_bricks medium/stairs_peak rest/hill hard/spiky_pair hard/piranha_pipe rest/hill hard/koopa_trio end/stairs
-lvl-4  seed=4  tries=1  passed=true  time=22s
-  start/mushroom_mid easy/steps easy/mushroom_hop rest/coin_blocks easy/gap_3 easy/goomba_pair rest/flat medium/mushroom_bricks medium/koopa_goomba rest/coin_blocks medium/goomba_trio medium/koopa_pair rest/coins hard/winged_koopa hard/koopa_trio rest/flat hard/pipe_gap end/stairs
-lvl-5  seed=5  tries=1  passed=true  time=22s
-  start/mushroom_mid easy/goomba_pair easy/pipe rest/hill easy/goomba_pair medium/mushroom_climb rest/oneup medium/koopa_goomba medium/stairs_up rest/coins medium/mushroom_steps_down medium/mushroom_drop rest/mushroom_brick medium/stairs_up hard/bullet_bill rest/coins hard/pipe_gap end/stairs
-lvl-6  seed=6  tries=1  passed=true  time=21s
-  start/mushroom_low easy/pipe easy/gap_2 rest/flat easy/gap_3 easy/gap_2 rest/coins medium/brick_step medium/gap_4 rest/low_platform medium/goomba_trio medium/spiky rest/coin_blocks hard/koopa_trio medium/islands rest/flat hard/bullet_bill end/normal_low
-lvl-7  seed=7  tries=1  passed=true  time=23s
-  start/normal_low easy/goomba easy/gap_2 rest/mushroom_brick easy/pipe medium/mushroom_steps_down rest/mushroom_brick medium/goomba_trio medium/mushroom_drop rest/oneup medium/pipe_goomba medium/blocks_goombas rest/low_platform hard/koopa_trio hard/piranha_pipe rest/flat hard/pipe_gap end/normal_low
-lvl-8  seed=8  tries=1  passed=true  time=21s
-  start/mushroom_mid easy/gap_3 medium/pipe_goomba rest/low_platform medium/islands medium/mushroom_bricks rest/low_platform medium/mushroom_steps_down medium/spiky rest/question_block medium/koopa_goomba medium/mushroom_climb rest/coins hard/piranha_pipe hard/koopa_trio rest/coins hard/bullet_bill end/normal_low
-lvl-9  seed=9  tries=1  passed=true  time=23s
-  start/mushroom_mid easy/pipe easy/goomba rest/question_block medium/brick_step easy/koopa rest/coin_blocks medium/stairs_up easy/mushroom_hop rest/coin_blocks medium/mushroom_drop medium/mushroom_bricks rest/oneup hard/koopa_trio hard/piranha_pipe rest/coin_blocks hard/winged_koopa end/normal_low
-lvl-10  seed=10  tries=1  passed=true  time=22s
-  start/mushroom_low easy/gap_2 easy/koopa rest/oneup medium/stairs_up easy/mushroom_hop rest/hill medium/stairs_peak medium/mushroom_drop rest/hill hard/winged_goomba medium/mushroom_climb rest/coins medium/islands medium/goomba_trio rest/coins hard/winged_koopa end/coins
-lvl-11  seed=11  tries=1  passed=true  time=21s
-  start/normal_low easy/mushroom_hop easy/goomba_pair rest/coins medium/mushroom_drop medium/spiky rest/question_block medium/mushroom_climb medium/mushroom_mid rest/mushroom_brick medium/mushroom_climb medium/brick_step rest/mushroom_brick medium/stairs_peak medium/mushroom_steps_down rest/coins hard/winged_goomba end/coins
+  start/normal_low easy/gap_2 easy/steps rest/mushroom_brick medium/islands easy/steps rest/oneup medium/mushroom_steps_down medium/mushroom_bricks rest/question_block medium/islands medium/koopa_pair rest/flat medium/mushroom_bricks medium/gap_4 rest/flat hard/piranha_pipe end/stairs
+lvl-4  seed=4  tries=1  passed=true  time=23s
+  start/mushroom_mid easy/steps easy/mushroom_hop rest/coin_blocks medium/gap_4 easy/goomba rest/low_platform easy/pipe medium/goomba_trio rest/hill hard/winged_koopa medium/mushroom_bricks rest/coins medium/stairs_peak medium/gap_4 rest/hill hard/winged_goomba end/stairs
+lvl-5  seed=5  tries=1  passed=true  time=23s
+  start/mushroom_mid easy/goomba_pair easy/pipe rest/oneup medium/mushroom_climb easy/goomba_pair rest/mushroom_brick easy/gap_3 medium/mushroom_bricks rest/hill medium/mushroom_steps_down hard/spiky_pair rest/coin_blocks hard/winged_koopa hard/piranha_pipe rest/flat hard/winged_koopa end/stairs
+lvl-6  seed=6  tries=1  passed=true  time=23s
+  start/mushroom_low easy/pipe easy/goomba rest/coin_blocks easy/mushroom_hop medium/brick_step rest/oneup medium/stairs_up medium/brick_step rest/mushroom_brick medium/goomba_trio hard/bullet_bill rest/coins hard/koopa_trio hard/bullet_bill rest/flat hard/winged_goomba end/normal_low
+lvl-7  seed=7  tries=1  passed=true  time=24s
+  start/normal_low easy/goomba easy/mushroom_hop rest/low_platform medium/goomba_trio easy/gap_2 rest/coin_blocks medium/brick_step medium/blocks_goombas rest/low_platform medium/gap_4 medium/blocks_goombas rest/oneup medium/stairs_peak hard/winged_koopa rest/low_platform hard/spiky_pair end/normal_low
+lvl-8  seed=8  tries=1  passed=true  time=23s
+  start/mushroom_mid easy/gap_3 medium/pipe_goomba rest/coins medium/koopa_pair medium/mushroom_steps_down rest/mushroom_brick medium/koopa_pair medium/goomba_trio rest/coin_blocks medium/islands hard/spiky_pair rest/mushroom_brick hard/bullet_bill hard/piranha_pipe rest/question_block hard/bullet_bill end/normal_low
+lvl-9  seed=9  tries=1  passed=true  time=24s
+  start/mushroom_mid easy/pipe easy/goomba_pair rest/flat easy/mushroom_hop medium/mushroom_climb rest/question_block medium/blocks_goombas medium/stairs_up rest/coins medium/mushroom_climb hard/pipe_gap rest/coin_blocks hard/piranha_pipe hard/pipe_gap rest/mushroom_brick hard/winged_goomba end/normal_low
+lvl-10  seed=10  tries=1  passed=true  time=21s
+  start/mushroom_low easy/gap_2 easy/goomba rest/mushroom_brick easy/mushroom_hop medium/stairs_peak rest/question_block easy/gap_2 medium/mushroom_climb rest/coins medium/brick_step hard/bullet_bill rest/question_block hard/koopa_trio hard/bullet_bill rest/flat hard/winged_koopa end/coins
+lvl-11  seed=11  tries=1  passed=true  time=24s
+  start/normal_low easy/mushroom_hop easy/goomba_pair rest/flat medium/spiky medium/koopa_pair rest/coins medium/spiky medium/stairs_peak rest/hill medium/stairs_up medium/stairs_peak rest/coins hard/winged_goomba hard/bullet_bill rest/coin_blocks hard/koopa_trio end/coins
 lvl-12  seed=12  tries=1  passed=true  time=23s
-  start/normal_low easy/goomba_pair medium/koopa_goomba rest/coin_blocks easy/gap_2 medium/mushroom_steps_down rest/oneup medium/brick_step medium/goomba_trio rest/oneup medium/mushroom_drop medium/mushroom_steps_down rest/flat medium/stairs_up hard/piranha_pipe rest/coin_blocks hard/bullet_bill end/coins
-lvl-13  seed=13  tries=1  passed=true  time=22s
-  start/mushroom_mid easy/gap_2 easy/mushroom_hop rest/hill easy/pipe easy/goomba rest/hill medium/mushroom_steps_down medium/blocks_goombas rest/question_block medium/gap_4 hard/pipe_gap rest/question_block hard/koopa_trio hard/pipe_gap rest/question_block hard/bullet_bill end/normal_low
-lvl-14  seed=14  tries=1  passed=true  time=21s
-  start/mushroom_low easy/goomba easy/gap_2 rest/flat medium/pipe_goomba medium/gap_4 rest/mushroom_brick medium/stairs_peak medium/gap_4 rest/flat medium/mushroom_bricks medium/gap_4 rest/flat hard/koopa_trio hard/pipe_gap rest/coin_blocks hard/winged_koopa end/stairs
-lvl-15  seed=15  tries=1  passed=true  time=22s
-  start/normal_low easy/steps easy/mushroom_hop rest/mushroom_brick medium/mushroom_bricks easy/goomba_pair rest/flat medium/islands medium/stairs_peak rest/low_platform hard/winged_koopa medium/spiky rest/oneup medium/koopa_pair medium/koopa_goomba rest/coin_blocks hard/winged_koopa end/coins
-lvl-16  seed=16  tries=1  passed=true  time=22s
-  start/mushroom_mid easy/koopa easy/goomba rest/mushroom_brick easy/gap_3 medium/pipe_goomba rest/oneup medium/islands medium/mushroom_climb rest/mushroom_brick medium/koopa_pair hard/piranha_pipe rest/low_platform hard/winged_goomba hard/spiky_pair rest/question_block hard/winged_koopa end/coins
-lvl-17  seed=17  tries=1  passed=true  time=22s
-  start/mushroom_low easy/gap_2 easy/goomba_pair rest/coin_blocks easy/koopa easy/goomba_pair rest/hill easy/pipe medium/spiky rest/oneup medium/brick_step medium/spiky rest/coin_blocks medium/goomba_trio hard/spiky_pair rest/question_block hard/winged_koopa end/coins
-lvl-18  seed=18  tries=1  passed=true  time=22s
-  start/normal_low easy/goomba easy/mushroom_hop rest/question_block medium/koopa_pair easy/pipe rest/mushroom_brick medium/spiky medium/gap_4 rest/coins hard/winged_koopa hard/bullet_bill rest/hill hard/winged_goomba hard/spiky_pair rest/question_block hard/bullet_bill end/stairs
+  start/normal_low easy/goomba_pair easy/mushroom_hop rest/question_block medium/mushroom_steps_down easy/mushroom_hop rest/question_block medium/mushroom_bricks medium/spiky rest/flat medium/stairs_up hard/pipe_gap rest/flat hard/spiky_pair medium/koopa_goomba rest/oneup hard/winged_koopa end/coins
+lvl-13  seed=13  tries=1  passed=true  time=21s
+  start/mushroom_mid easy/gap_2 easy/mushroom_hop rest/coin_blocks easy/goomba easy/goomba_pair rest/oneup medium/islands medium/gap_4 rest/question_block medium/mushroom_bricks medium/stairs_peak rest/coins medium/spiky hard/winged_koopa rest/coin_blocks hard/bullet_bill end/normal_low
+lvl-14  seed=14  tries=1  passed=true  time=24s
+  start/mushroom_low easy/goomba easy/mushroom_hop rest/coin_blocks medium/mushroom_climb easy/koopa rest/question_block medium/mushroom_climb medium/stairs_down rest/oneup medium/mushroom_climb hard/winged_koopa rest/coins hard/spiky_pair hard/winged_goomba rest/mushroom_brick hard/pipe_gap end/stairs
+lvl-15  seed=15  tries=1  passed=true  time=23s
+  start/normal_low easy/steps easy/mushroom_hop rest/mushroom_brick medium/mushroom_bricks medium/stairs_up rest/question_block easy/gap_2 medium/spiky rest/oneup medium/koopa_pair medium/koopa_goomba rest/mushroom_brick medium/pipe_goomba medium/gap_4 rest/low_platform hard/pipe_gap end/coins
+lvl-16  seed=16  tries=1  passed=true  time=24s
+  start/mushroom_mid easy/koopa easy/goomba rest/question_block medium/pipe_goomba easy/gap_2 rest/mushroom_brick medium/brick_step medium/mushroom_drop rest/hill medium/stairs_up medium/islands rest/mushroom_brick hard/koopa_trio hard/winged_koopa rest/flat hard/piranha_pipe end/coins
+lvl-17  seed=17  tries=1  passed=true  time=23s
+  start/mushroom_low easy/gap_2 easy/goomba rest/oneup easy/koopa medium/goomba_trio rest/low_platform medium/islands medium/mushroom_steps_down rest/coin_blocks medium/goomba_trio medium/blocks_goombas rest/hill medium/mushroom_drop medium/mushroom_mid rest/question_block hard/spiky_pair end/coins
+lvl-18  seed=18  tries=1  passed=true  time=23s
+  start/normal_low easy/goomba easy/koopa rest/coin_blocks medium/spiky easy/mushroom_hop rest/coin_blocks medium/blocks_goombas medium/stairs_up rest/flat medium/pipe_goomba hard/pipe_gap rest/question_block medium/mushroom_drop medium/mushroom_down rest/flat hard/spiky_pair end/stairs
 lvl-19  seed=19  tries=1  passed=true  time=21s
-  start/normal_low easy/steps easy/koopa rest/flat easy/pipe easy/gap_2 rest/flat medium/mushroom_bricks medium/pipe_goomba rest/hill medium/stairs_up medium/stairs_peak rest/question_block hard/winged_goomba medium/spiky rest/question_block hard/piranha_pipe end/stairs
-lvl-20  seed=20  tries=1  passed=true  time=21s
-  start/mushroom_mid easy/pipe easy/steps rest/coins easy/koopa medium/mushroom_climb rest/coins medium/spiky medium/stairs_up rest/low_platform medium/mushroom_drop hard/piranha_pipe rest/mushroom_brick hard/winged_koopa medium/blocks_goombas rest/oneup hard/koopa_trio end/stairs
-lvl-21  seed=21  tries=1  passed=true  time=24s
-  start/mushroom_low easy/goomba easy/mushroom_hop rest/low_platform easy/gap_2 medium/stairs_up rest/mushroom_brick medium/spiky medium/mushroom_steps_down rest/mushroom_brick medium/gap_4 medium/pipe_goomba rest/coins hard/bullet_bill hard/piranha_pipe rest/oneup hard/spiky_pair end/stairs
-lvl-22  seed=22  tries=1  passed=true  time=22s
-  start/mushroom_low easy/mushroom_hop medium/goomba_trio rest/hill easy/mushroom_hop medium/mushroom_drop rest/question_block easy/steps medium/pipe_goomba rest/coin_blocks medium/mushroom_climb hard/spiky_pair rest/low_platform medium/gap_4 hard/spiky_pair rest/oneup hard/winged_goomba end/normal_low
-lvl-23  seed=23  tries=1  passed=true  time=19s
-  start/normal_low easy/gap_3 easy/steps rest/oneup easy/goomba easy/pipe rest/low_platform easy/goomba_pair medium/gap_4 rest/flat hard/bullet_bill medium/goomba_trio rest/coin_blocks hard/pipe_gap medium/gap_4 rest/oneup hard/pipe_gap end/normal_low
-lvl-24  seed=24  tries=1  passed=true  time=22s
-  start/mushroom_mid easy/gap_2 easy/koopa rest/mushroom_brick medium/stairs_up easy/goomba rest/hill medium/goomba_trio medium/mushroom_drop rest/hill hard/spiky_pair hard/pipe_gap rest/oneup hard/bullet_bill medium/koopa_pair rest/mushroom_brick hard/pipe_gap end/normal_low
+  start/normal_low easy/steps easy/koopa rest/flat easy/pipe easy/gap_3 rest/question_block medium/brick_step medium/stairs_down rest/oneup medium/islands medium/mushroom_drop rest/coins hard/winged_goomba medium/goomba_trio rest/coins hard/koopa_trio end/stairs
+lvl-20  seed=20  tries=1  passed=true  time=22s
+  start/mushroom_mid easy/pipe easy/koopa rest/flat easy/mushroom_hop medium/mushroom_drop rest/flat easy/pipe medium/koopa_pair rest/mushroom_brick medium/mushroom_climb hard/piranha_pipe rest/coins medium/goomba_trio hard/bullet_bill rest/mushroom_brick hard/spiky_pair end/stairs
+lvl-21  seed=21  tries=1  passed=true  time=21s
+  start/mushroom_low easy/goomba easy/koopa rest/low_platform easy/goomba_pair medium/mushroom_bricks rest/oneup easy/mushroom_hop medium/mushroom_steps_down rest/mushroom_brick medium/stairs_peak hard/bullet_bill rest/low_platform medium/islands hard/bullet_bill rest/question_block hard/pipe_gap end/stairs
+lvl-22  seed=22  tries=1  passed=true  time=23s
+  start/mushroom_low easy/mushroom_hop medium/goomba_trio rest/oneup easy/goomba easy/gap_2 rest/oneup medium/spiky medium/mushroom_climb rest/flat medium/mushroom_drop medium/mushroom_climb rest/coins medium/blocks_goombas hard/pipe_gap rest/coin_blocks hard/bullet_bill end/normal_low
+lvl-23  seed=23  tries=1  passed=true  time=22s
+  start/normal_low easy/gap_3 easy/steps rest/oneup easy/goomba medium/koopa_pair rest/hill medium/islands medium/stairs_peak rest/coins medium/mushroom_drop medium/mushroom_bricks rest/coins hard/koopa_trio hard/bullet_bill rest/oneup hard/pipe_gap end/normal_low
+lvl-24  seed=24  tries=1  passed=true  time=24s
+  start/mushroom_mid easy/gap_2 easy/koopa rest/question_block medium/gap_4 medium/goomba_trio rest/flat medium/stairs_up medium/mushroom_down rest/question_block medium/islands medium/brick_step rest/oneup hard/winged_goomba medium/stairs_up rest/question_block hard/piranha_pipe end/normal_low
 lvl-25  seed=25  tries=1  passed=true  time=23s
-  start/mushroom_low easy/mushroom_hop easy/gap_3 rest/coin_blocks medium/goomba_trio medium/koopa_pair rest/question_block medium/islands easy/gap_2 rest/low_platform medium/islands medium/blocks_goombas rest/flat hard/pipe_gap hard/winged_goomba rest/mushroom_brick hard/spiky_pair end/stairs
+  start/mushroom_low easy/mushroom_hop easy/gap_3 rest/coin_blocks easy/koopa easy/gap_3 rest/hill easy/goomba_pair medium/islands rest/low_platform medium/mushroom_climb hard/mushroom_high_down rest/question_block hard/koopa_trio hard/bullet_bill rest/question_block hard/pipe_gap end/stairs

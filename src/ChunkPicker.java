@@ -161,12 +161,15 @@ public class ChunkPicker {
         return endX + 4;
     }
 
-    // level 1 flag is fake, a real F would end the game here
+    // maybe tiles get rolled, level 1 flag is fake (a real F would end the game here)
     public String levelText() {
         String text = "";
         for (int y = 0; y < 16; y++) {
             for (Chunk c : built) {
-                text += c.rows[y].replace('F', '-');
+                for (int x = 0; x < c.width; x++) {
+                    char ch = c.rows[y].charAt(x);
+                    text += ch == 'F' ? '-' : Chunk.roll(ch, random);
+                }
             }
             text += "\n";
         }

@@ -71,9 +71,10 @@ public class Evaluate {
                 map[x][y] = 'X';
             }
         }
+        // maybe tiles at their harder option
         for (int x = 0; x < c.width; x++) {
             for (int y = 0; y < 16; y++) {
-                map[pad + x][y] = c.rows[y].charAt(x);
+                map[pad + x][y] = Chunk.roll(c.rows[y].charAt(x), null);
             }
         }
         for (int x = pad + c.width; x < w; x++) {

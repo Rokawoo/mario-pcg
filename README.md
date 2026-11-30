@@ -4,7 +4,7 @@ cs 387 p4. team **LuigiDidItBetter**.
 
 hand-drawn 8x16 chunks, snapped together only where mario can make the jump, easy to hard. our p3 agent playtests every level.
 
-![a level](docs/img/levels/lvl-2.png)
+![a level](docs/img/level.png)
 
 **method:** constructive tiling with constraints (pcg I, spelunky) + generate and test with an agent (pcg II).
 
@@ -17,7 +17,7 @@ flowchart TD
     C --> D["next slot: rest every 3rd,<br/>else easy to hard"]
     D --> E["chunks that fit the last one"]
     E -- "none" --> F["flat ground"]
-    E -- "some" --> G["place a random one"]
+    E -- "some" --> G["place a random one,<br/>roll its maybe tiles"]
     F --> G
     G -- "more room" --> D
     G -- "full" --> H["fill + end chunk"]
@@ -29,7 +29,9 @@ flowchart TD
 
 code: [`LevelGenerator.java`](src/levelGenerators/chunk/LevelGenerator.java), [`Chunk.java`](src/levelGenerators/chunk/Chunk.java)
 
-**1. chunks.** `chunks/`, folder = difficulty: `start`, `middle/rest|easy|medium|hard`, `end`. 50 total. edge pits max 2, no enemies in the 2 edge columns, all 44 middle ones beatable alone.
+**1. chunks.** `chunks/`, folder = difficulty: `start`, `middle/rest|easy|medium|hard`, `end`. 50 total. edge pits max 2, no enemies in the 2 edge columns, all 44 middle ones beatable alone (worst roll).
+
+**maybe tiles** (spelunky style): `e` = goomba / koopa / nothing, `$` = coin / nothing, `q` = ? block / brick. rolled every time a chunk is placed, seeded. dashed boxes below. they never change the floor, so edges + fit rule still hold.
 
 ![chunks](docs/img/chunks.png)
 
@@ -93,7 +95,7 @@ code: `TextToMario.java`, `ChunkPicker.java`, `TextView.java`
 
 ## levels
 
-`levels/LuigiDidItBetter/lvl-1..25.txt`. seed = level number, same seed = same level. `log.txt` = chunks used. pictures in `docs/img/levels/`.
+`levels/LuigiDidItBetter/lvl-1..25.txt`. seed = level number, same seed = same level. `log.txt` = chunks used.
 
 ## experiments
 
@@ -101,22 +103,29 @@ code: `TextToMario.java`, `ChunkPicker.java`, `TextView.java`
 
 | version | our agent | a* | unfair seams / level |
 |---|---|---|---|
-| random stitching | 100/100 | 99/100 | 1.53 |
-| fit rule | 100/100 | 99/100 | 0 |
-| fit rule + playtest | 100/100 | 99/100 | 0 |
+| random stitching | 93/100 | 94/100 | 1.64 |
+| fit rule | 99/100 | 98/100 | 0 |
+| fit rule + playtest | 100/100 | 98/100 | 0 |
 
 unfair seam = climb 4+ or pit too big.
 
-- win rate hides it. agents clear 8+ tile running jumps, people can't. fit rule = 0 of those.
-- playtest never had to retry. it's still the proof every level is beatable.
-- a*'s one loss is an overshot jump (seed 1056). ours clears it.
-- 100/100 unique levels, 43/44 chunks used.
+- random stitching still wins 93% because agents clear 8+ tile running jumps people can't. fit rule = 0 unfair seams.
+- playtest caught the 1 level the fit rule let through (1.01 tries avg). every level beatable.
+- a* misses 2 (seeds 1025, 1080) that our agent clears.
+- 100/100 unique levels, 44/44 chunks used.
 
 | part | enemies | pit columns |
 |---|---|---|
-| first third | 2.7 | 3.7 |
-| middle | 4.1 | 3.3 |
-| last third | 4.3 | 1.6 |
+| first third | 2.5 | 3.4 |
+| middle | 3.9 | 3.6 |
+| last third | 3.9 | 2.0 |
+
+**expressive range** (`DrawLevels`): 1000 levels per version, each one dropped in a box by danger (enemies + pit columns) and hilliness (how much the floor goes up and down). darker = more levels.
+
+![expressive range](docs/img/expressive_range.png)
+
+- fit rule cuts the hilly corner (the impossible climbs): 159 -> 141 boxes. price of fair.
+- maybe tiles keep the shape but change the inside: 50 -> 87 different chunk looks.
 
 ## third party
 
