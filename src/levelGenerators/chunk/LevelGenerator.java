@@ -33,6 +33,7 @@ public class LevelGenerator implements MarioLevelGenerator {
     // off = for Evaluate
     public boolean useFitRule = true;
     public boolean usePlaytest = true;
+    public boolean rollTiles = true;
     public boolean printTries = true;
 
     String[] tiers = {"easy", "medium", "hard"};
@@ -196,11 +197,12 @@ public class LevelGenerator implements MarioLevelGenerator {
         return list.get(random.nextInt(list.size()));
     }
 
-    // Convert the blocks in chunk txt file to level blocks
+    // Convert the blocks in chunk txt file to level blocks, maybe tiles get rolled here
     void placeChunk(MarioLevelModel model, Chunk chunk, int startX) {
+        Random r = rollTiles ? random : null;
         for (int y = 0; y < chunkHeight; y++) {
             for (int x = 0; x < chunk.width; x++) {
-                model.setBlock(startX + x, y, chunk.rows[y].charAt(x));
+                model.setBlock(startX + x, y, Chunk.roll(chunk.rows[y].charAt(x), r));
             }
         }
         placed.add(chunk);

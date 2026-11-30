@@ -10,6 +10,7 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.HashSet;
 
 import javax.imageio.ImageIO;
 
@@ -42,27 +43,25 @@ public class DrawLevels {
             return;
         }
 
-        new File("docs/img/levels").mkdirs();
-        drawHandIn();
+        new File("docs/img").mkdirs();
+        drawTopLevel();
         drawChunkSheet();
         drawAssembly(7);
         drawFitRule();
         drawEdges();
         drawRamp(16);
+        drawExpressiveRange(1000);
         System.out.println("pictures saved to docs/img");
     }
 
-    static void drawHandIn() throws Exception {
-        File[] files = new File(handInFolder).listFiles();
-        if (files == null) {
-            System.out.println("no " + handInFolder + " yet, run GenerateLevels first");
+    // the picture at the top of the readme
+    static void drawTopLevel() throws Exception {
+        File file = new File(handInFolder + "/lvl-2.txt");
+        if (!file.exists()) {
+            System.out.println("no " + file.getPath() + " yet, run GenerateLevels first");
             return;
         }
-        for (File f : files) {
-            if (f.getName().startsWith("lvl-")) {
-                save(drawLevel(readFile(f.getPath())), "docs/img/levels/" + f.getName().replace(".txt", ".png"));
-            }
-        }
+        save(drawLevel(readFile(file.getPath())), "docs/img/level.png");
     }
 
     // chunk sheet
@@ -290,6 +289,138 @@ public class DrawLevels {
         save(img, "docs/img/ramp.png");
     }
 
+    // expressive range: n levels per version, each one goes in a box by danger + hilliness, darker = more levels
+    static void drawExpressiveRange(int n) throws Exception {
+        String[] names = {"random stitching", "+ fit rule", "+ maybe tiles (ours)"};
+        double[][] danger = new double[3][n];
+        double[][] hills = new double[3][n];
+        int[] looks = new int[3];
+        double maxDanger = 1;
+        double maxHills = 0.1;
+        for (int k = 0; k < 3; k++) {
+            LevelGenerator generator = new LevelGenerator(1);
+            generator.useFitRule = k >= 1;
+            generator.rollTiles = k >= 2;
+            generator.usePlaytest = false;
+            generator.printTries = false;
+            HashSet<String> seen = new HashSet<String>();
+            for (int i = 0; i < n; i++) {
+                String level = generator.getGeneratedLevel(new MarioLevelModel(150, 16), new MarioTimer(0));
+                String[] rows = level.split("\n");
+                Chunk whole = new Chunk("level", "level", rows);
+                danger[k][i] = danger(whole);
+                hills[k][i] = hilliness(whole);
+                maxDanger = Math.max(maxDanger, danger[k][i]);
+                maxHills = Math.max(maxHills, hills[k][i]);
+
+                // how many different looking chunks show up, maybe tiles = more
+                for (int j = 0; j < generator.placed.size(); j++) {
+                    int px = generator.placedX.get(j);
+                    String look = "";
+                    for (String row : rows) {
+                        look += row.substring(px, px + generator.placed.get(j).width);
+                    }
+                    seen.add(look);
+                }
+            }
+            looks[k] = seen.size();
+        }
+
+        int bins = 20;
+        int cell = 13;
+        int size = bins * cell;
+        BufferedImage img = new BufferedImage(3 * (size + 90) + 40, size + 140, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = start(img, Color.WHITE);
+        for (int k = 0; k < 3; k++) {
+            int[][] count = new int[bins][bins];
+            int most = 1;
+            for (int i = 0; i < n; i++) {
+                int bx = Math.min(bins - 1, (int) (danger[k][i] / maxDanger * bins));
+                int by = Math.min(bins - 1, (int) (hills[k][i] / maxHills * bins));
+                count[bx][by]++;
+                most = Math.max(most, count[bx][by]);
+            }
+
+            int x0 = 80 + k * (size + 90);
+            int y0 = 50;
+            int used = 0;
+            for (int bx = 0; bx < bins; bx++) {
+                for (int by = 0; by < bins; by++) {
+                    g.setColor(new Color(244, 244, 248));
+                    if (count[bx][by] > 0) {
+                        used++;
+                        // sqrt so boxes with a few levels still show up
+                        double t = Math.sqrt(count[bx][by] / (double) most);
+                        g.setColor(blend(new Color(185, 205, 245), new Color(20, 45, 140), t));
+                    }
+                    g.fillRect(x0 + bx * cell, y0 + size - (by + 1) * cell, cell - 1, cell - 1);
+                }
+            }
+
+            g.setColor(Color.BLACK);
+            g.setFont(new Font("SansSerif", Font.BOLD, 16));
+            g.drawString(names[k], x0, 35);
+            g.setFont(new Font("SansSerif", Font.PLAIN, 13));
+            g.drawString("danger ->", x0 + size - 60, y0 + size + 18);
+            g.drawString("hilly", x0 - 40, y0 + 12);
+            g.drawString("flat", x0 - 34, y0 + size);
+            g.setFont(new Font("SansSerif", Font.BOLD, 14));
+            g.drawString(used + " boxes used, " + looks[k] + " chunk looks", x0, y0 + size + 40);
+            System.out.println(names[k] + ": " + used + " boxes, " + looks[k] + " chunk looks, danger sd "
+                    + String.format("%.2f", sd(danger[k])) + ", hilliness sd " + String.format("%.2f", sd(hills[k])));
+        }
+        g.setFont(new Font("SansSerif", Font.PLAIN, 13));
+        g.drawString(n + " levels each, no playtest. danger = enemies + pit columns, hilliness = how much the floor goes up and down",
+                80, size + 125);
+        g.dispose();
+        save(img, "docs/img/expressive_range.png");
+    }
+
+    static double danger(Chunk level) {
+        int pits = 0;
+        for (int x = 0; x < level.width; x++) {
+            if (level.floorAt(x) == -1) {
+                pits++;
+            }
+        }
+        return level.countEnemies() + pits;
+    }
+
+    // std dev of the floor height
+    static double hilliness(Chunk level) {
+        double sum = 0;
+        double sumSq = 0;
+        int count = 0;
+        for (int x = 0; x < level.width; x++) {
+            int f = level.floorAt(x);
+            if (f != -1) {
+                sum += f;
+                sumSq += f * f;
+                count++;
+            }
+        }
+        double mean = sum / count;
+        return Math.sqrt(sumSq / count - mean * mean);
+    }
+
+    static double sd(double[] a) {
+        double sum = 0;
+        double sumSq = 0;
+        for (double v : a) {
+            sum += v;
+            sumSq += v * v;
+        }
+        double mean = sum / a.length;
+        return Math.sqrt(sumSq / a.length - mean * mean);
+    }
+
+    static Color blend(Color a, Color b, double t) {
+        int r = (int) (a.getRed() + (b.getRed() - a.getRed()) * t);
+        int gr = (int) (a.getGreen() + (b.getGreen() - a.getGreen()) * t);
+        int bl = (int) (a.getBlue() + (b.getBlue() - a.getBlue()) * t);
+        return new Color(r, gr, bl);
+    }
+
     static BufferedImage drawLevel(String text) {
         MarioLevel level = new MarioLevel(text, false);
         BufferedImage img = new BufferedImage(level.tileWidth * T, level.tileHeight * T, BufferedImage.TYPE_INT_ARGB);
@@ -307,13 +438,25 @@ public class DrawLevels {
         String text = "";
         for (int y = 0; y < c.rows.length; y++) {
             String extra = y == 0 ? "F" : (y == 1 ? "M" : "-");
-            text += c.rows[y].replace("M", "-").replace("F", "-") + extra + "\n";
+            String row = "";
+            for (int x = 0; x < c.width; x++) {
+                row += Chunk.roll(c.rows[y].charAt(x), null);
+            }
+            text += row.replace("M", "-").replace("F", "-") + extra + "\n";
         }
         MarioLevel level = new MarioLevel(text, false);
         BufferedImage img = new BufferedImage(c.width * T, c.rows.length * T, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         drawTiles(g, level);
         for (int y = 0; y < c.rows.length; y++) {
+            // maybe tiles get a dashed box
+            for (int x = 0; x < c.width; x++) {
+                if (Chunk.isMaybe(c.rows[y].charAt(x))) {
+                    g.setColor(Color.WHITE);
+                    g.setStroke(new BasicStroke(2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1, new float[]{4, 3}, 0));
+                    g.drawRect(x * T + 1, y * T + 1, T - 3, T - 3);
+                }
+            }
             int x = c.rows[y].indexOf('M');
             if (x >= 0) {
                 g.drawImage(Assets.smallMario[0][0], x * T, y * T, null);

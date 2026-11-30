@@ -1,5 +1,7 @@
 package levelGenerators.chunk;
 
+import java.util.Random;
+
 // one 8x16 chunk + its edges
 public class Chunk {
     public String name;
@@ -10,6 +12,10 @@ public class Chunk {
     // floor row + pit columns on each edge
     public int inY, lead;
     public int outY, trail;
+
+    // spelunky style maybe tiles: e = goomba/koopa/nothing, $ = coin/nothing, q = ?/brick
+    static String maybeTiles = "e$q";
+    static String[] rollsTo = {"gk-", "o-", "?S"};
 
     public Chunk(String name, String type, String[] rows) {
         this.name = name;
@@ -48,11 +54,27 @@ public class Chunk {
 
     // can mario stand on it
     public static boolean isSolid(char c) {
-        return "X#%SCULQ!?@DtT<>[]*Bb".indexOf(c) >= 0;
+        return "X#%SCULQ!?@DtT<>[]*Bbq".indexOf(c) >= 0;
     }
 
     public static boolean isEnemy(char c) {
-        return "gGkKrRyYE".indexOf(c) >= 0;
+        return "gGkKrRyYEe".indexOf(c) >= 0;
+    }
+
+    public static boolean isMaybe(char c) {
+        return maybeTiles.indexOf(c) >= 0;
+    }
+
+    // random = null means no rolling, first option (the harder one)
+    public static char roll(char c, Random random) {
+        if (!isMaybe(c)) {
+            return c;
+        }
+        int i = maybeTiles.indexOf(c);
+        if (random == null) {
+            return rollsTo[i].charAt(0);
+        }
+        return rollsTo[i].charAt(random.nextInt(rollsTo[i].length()));
     }
 
     public int countEnemies() {
