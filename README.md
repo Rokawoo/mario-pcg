@@ -88,6 +88,14 @@ why not a*? it thinks on wall clock time. busy pc = worse play. we saw it flip 5
 | `Evaluate compare 100` | the experiment below |
 | `DrawLevels` | redraws `docs/img` |
 
+## bonus: text to mario
+
+`.un.ps1 TextToMario`. build level 1 by clicking chunks, only ones that fit show up. play it as raw text. hit the flag, it glitches into the real game. level 2 keeps going.
+
+- `TextToMario bt` = our agent plays, you still pick.
+- arrows, s jump, a run. 1 2 3 or click to pick, R new options, BKSP undo, ESC quit.
+- code: `TextToMario.java`, `ChunkPicker.java`, `TextView.java`
+
 ## levels
 
 `levels/LuigiDidItBetter/lvl-1..25.txt`. seed = level number. `log.txt` = tries + chunks. rerun = same files. pictures in `docs/img/levels/`.
@@ -130,4 +138,5 @@ next: hill climb chunk picks to hit a difficulty curve. more chunks.
 - mario ai framework: `src/engine`, `img/`, sample agents + generators, `levels/` examples. credits in [`docs/framework-README.md`](docs/framework-README.md).
 - a* agent in `src/agents/robinBaumgarten` (ships with the framework). second tester only.
 - our p3 behavior tree agent, `src/agents/behaviorTree`. added: tree file constructor, `tester_bt.xml`.
+- added `getSprites()` to `MarioWorld` so text mode can draw every sprite.
 - jdk only. no libraries.
