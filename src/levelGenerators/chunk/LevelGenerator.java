@@ -66,6 +66,9 @@ public class LevelGenerator implements MarioLevelGenerator {
         for (String tier : tiers) {
             middleChunks.put(tier, loadFolder("chunks/middle/" + tier, tier));
         }
+        if (startChunks.isEmpty() || endChunks.isEmpty()) {
+            throw new RuntimeException("no start/end chunks found, run from the repo root");
+        }
 
         // fallback
         String[] rows = new String[chunkHeight];
