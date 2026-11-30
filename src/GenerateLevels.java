@@ -6,8 +6,7 @@ import levelGenerators.chunk.LevelGenerator;
 
 // hand in levels, seeds 1..25, parallel is fine (bt is deterministic)
 public class GenerateLevels {
-    // TODO team name
-    static String folder = "levels/chunk";
+    static String folder = "levels/LuigiDidItBetter";
     static int count = 25;
 
     public static void main(String[] args) {
