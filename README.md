@@ -7,14 +7,14 @@ CS 387, Project 4 · Team **LuigiDidItBetter**
 ## The idea
 
 Levels are built from small hand-drawn pieces called **chunks** (8 tiles wide, 16 tall).\
-The generator snaps them together into full Mario levels.
+The generator snaps them together into full Mario levels, 18 chunks long (start + 16 middle + end).
 
 ![a level](docs/img/level.png)
 
 The game has two levels:
 
 - **Level 1 is a trial run:** Measures player skill in a raw-text abstraction, indicating gameplay hasn't begun
-- **Level 2 is built for the player:** How the trial went decides how hard ther eal game  is
+- **Level 2 is built for the player:** How the trial went decides how hard the real game is
 
 ---
 
